@@ -1,9 +1,12 @@
+import { Polygon } from './Polygon';
+
 const SEEN: u8 = 255;
 const PIXEL_CENTRE: f64 = 0.5;
 
 let crossings = new StaticArray<f64>(64);
 
-export function fillPolygon(mask: StaticArray<u8>, size: i32, points: StaticArray<f32>, floats: i32, left: f64, top: f64, pixelSize: f64): void {
+export function fillPolygon(mask: StaticArray<u8>, size: i32, polygon: Polygon, left: f64, top: f64, pixelSize: f64): void {
+    const points = polygon.points, floats = polygon.floats;
     const pointCount = floats / 2;
     if (pointCount < 3) return;
 

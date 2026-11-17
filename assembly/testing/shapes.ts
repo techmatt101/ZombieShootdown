@@ -1,8 +1,7 @@
-export function polygonOf(values: f32[]): StaticArray<f32> {
-    return StaticArray.fromArray<f32>(values);
-}
+import { Polygon } from '../lighting/Polygon';
 
-export function isInsidePolygon(points: StaticArray<f32>, floats: i32, x: f64, y: f64): bool {
+export function isInsidePolygon(polygon: Polygon, x: f64, y: f64): bool {
+    const points = polygon.points, floats = polygon.floats;
     let inside = false;
     for (let i = 0, j = floats - 2; i < floats; j = i, i += 2) {
         const yi = <f64>points[i + 1], yj = <f64>points[j + 1], xi = <f64>points[i], xj = <f64>points[j];
@@ -18,10 +17,4 @@ export function seenPixels(mask: StaticArray<u8>): i32 {
         if (mask[i] > 0) seen++;
     }
     return seen;
-}
-
-export function openRows(size: i32): string[] {
-    const rows: string[] = [];
-    for (let i = 0; i < size; i++) rows.push('.'.repeat(size));
-    return rows;
 }

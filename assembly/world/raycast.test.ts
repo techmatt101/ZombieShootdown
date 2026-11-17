@@ -1,22 +1,35 @@
 import { describe, expect, test } from 'assemblyscript-unittest-framework/assembly';
-import { TILE_SIZE, tileOf } from './constants';
-import { isSolidTile } from './tileMap';
-import { castRay, hasClearLine } from './raycast';
+import { CHUNK_TILES, TILE_SIZE } from './constants';
 import { Random } from './random';
-import { loadGenerated, loadRows } from '../testing/worlds';
+import { TileMap } from './TileMap';
+import { Vector } from '../lib/geometry/Vector';
+import { chunksFromRows, generatedChunks, openRows } from '../testing/worldFixtures';
 
+const SEED: i32 = 77;
 const MAX_DISTANCE: f64 = 900;
-const WORLD_SPAN: f64 = 16 * TILE_SIZE * 3;
+const WORLD_RADIUS_IN_CHUNKS: i32 = 2;
+const RAY_COUNT: i32 = 2000;
+const SIX_DECIMAL_PLACES: f64 = 0.0000005;
+const OPEN_SPACE_TILES: i32 = 16;
 
-function bruteForceDistance(ox: f64, oy: f64, dx: f64, dy: f64): f64 {
+const WALL_AT_COLUMN_FIVE: string[] = [
+    '.....#......',
+    '.....#......',
+    '.....#......',
+    '.....#......',
+    '.....#......',
+    '.....#......',
+];
+
+function bruteForceDistance(tileMap: TileMap, ox: f64, oy: f64, dx: f64, dy: f64): f64 {
     let nearest = MAX_DISTANCE;
-    const minTileX = tileOf(Math.min(ox, ox + dx * MAX_DISTANCE)) - 1;
-    const maxTileX = tileOf(Math.max(ox, ox + dx * MAX_DISTANCE)) + 1;
-    const minTileY = tileOf(Math.min(oy, oy + dy * MAX_DISTANCE)) - 1;
-    const maxTileY = tileOf(Math.max(oy, oy + dy * MAX_DISTANCE)) + 1;
+    const minTile = <i32>Math.floor(Math.min(ox, ox + dx * MAX_DISTANCE) / TILE_SIZE) - 1;
+    const maxTile = <i32>Math.floor(Math.max(ox, ox + dx * MAX_DISTANCE) / TILE_SIZE) + 1;
+    const minTileY = <i32>Math.floor(Math.min(oy, oy + dy * MAX_DISTANCE) / TILE_SIZE) - 1;
+    const maxTileY = <i32>Math.floor(Math.max(oy, oy + dy * MAX_DISTANCE) / TILE_SIZE) + 1;
     for (let ty = minTileY; ty <= maxTileY; ty++) {
-        for (let tx = minTileX; tx <= maxTileX; tx++) {
-            if (!isSolidTile(tx, ty)) continue;
+        for (let tx = minTile; tx <= maxTile; tx++) {
+            if (!tileMap.isSolidTile(tx, ty)) continue;
             const left = <f64>tx * TILE_SIZE, right = left + TILE_SIZE, top = <f64>ty * TILE_SIZE, bottom = top + TILE_SIZE;
             const entryX = dx === 0 ? -Infinity : Math.min((left - ox) / dx, (right - ox) / dx);
             const exitX = dx === 0 ? (ox >= left && ox <= right ? Infinity : -Infinity) : Math.max((left - ox) / dx, (right - ox) / dx);
@@ -30,43 +43,38 @@ function bruteForceDistance(ox: f64, oy: f64, dx: f64, dy: f64): f64 {
     return nearest;
 }
 
-describe('castRay', () => {
+describe('raycast', () => {
     test('matches a brute-force tile intersection on random rays', () => {
-        loadGenerated(77, 2);
+        const tileMap = new TileMap(generatedChunks(SEED, WORLD_RADIUS_IN_CHUNKS));
         const random = new Random(5);
+        const spread = <f64>CHUNK_TILES * TILE_SIZE * 3;
         let checked = 0;
-        while (checked < 2000) {
-            const ox = (random.next() - 0.5) * WORLD_SPAN;
-            const oy = (random.next() - 0.5) * WORLD_SPAN;
-            if (isSolidTile(tileOf(ox), tileOf(oy))) continue;
+        while (checked < RAY_COUNT) {
+            const ox = (random.next() - 0.5) * spread;
+            const oy = (random.next() - 0.5) * spread;
+            if (tileMap.isSolidAt(ox, oy)) continue;
             const angle = random.next() * Math.PI * 2;
             const dx = Math.cos(angle), dy = Math.sin(angle);
-            expect(castRay(ox, oy, dx, dy, MAX_DISTANCE)).closeTo(bruteForceDistance(ox, oy, dx, dy), 1e-6);
+            expect(tileMap.raycast(ox, oy, dx, dy, MAX_DISTANCE)).closeTo(bruteForceDistance(tileMap, ox, oy, dx, dy), SIX_DECIMAL_PLACES);
             checked++;
         }
     });
 
     test('returns zero when starting inside a solid tile', () => {
-        loadRows(['#']);
-        expect(castRay(10, 10, 1, 0, MAX_DISTANCE)).equal(0);
+        const tileMap = new TileMap(chunksFromRows(['###']));
+        expect(tileMap.raycast(10, 10, 1, 0, MAX_DISTANCE)).equal(0);
     });
 
     test('stops at max distance in open space', () => {
-        loadRows(['................', '................', '................', '................', '................', '................', '................', '................', '................', '................']);
-        expect(castRay(200, 200, 0.6, 0.8, 100)).equal(100);
+        const tileMap = new TileMap(chunksFromRows(openRows(OPEN_SPACE_TILES)));
+        expect(tileMap.raycast(0, 0, 0.6, 0.8, 300)).equal(300);
     });
 });
 
-describe('hasClearLine', () => {
+describe('hasLineOfSight', () => {
     test('is blocked by a wall between the points and clear otherwise', () => {
-        loadRows([
-            '............',
-            '.....#......',
-            '.....#......',
-            '.....#......',
-            '............',
-        ]);
-        expect(hasClearLine(TILE_SIZE * 1.5, TILE_SIZE * 2.5, TILE_SIZE * 10.5, TILE_SIZE * 2.5)).equal(false);
-        expect(hasClearLine(TILE_SIZE * 1.5, TILE_SIZE * 1.5, TILE_SIZE * 4.5, TILE_SIZE * 3.5)).equal(true);
+        const tileMap = new TileMap(chunksFromRows(WALL_AT_COLUMN_FIVE));
+        expect(tileMap.hasLineOfSight(new Vector(TILE_SIZE, TILE_SIZE), new Vector(TILE_SIZE * 10, TILE_SIZE))).equal(false);
+        expect(tileMap.hasLineOfSight(new Vector(TILE_SIZE, TILE_SIZE), new Vector(TILE_SIZE * 4, TILE_SIZE * 3))).equal(true);
     });
 });

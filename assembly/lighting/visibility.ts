@@ -1,7 +1,6 @@
-import { TILE_SIZE, chunkOf } from '../world/constants';
-import { MAX_POINT_FLOATS, NO_CHUNK, chunkCornerFloats, chunkCorners, slotAt } from '../world/chunks';
-import { isSolidTile } from '../world/tileMap';
-import { castRay } from '../world/raycast';
+import { TILE_SIZE } from '../world/constants';
+import { TileMap } from '../world/TileMap';
+import { Polygon } from './Polygon';
 
 const CORNER_RAY_OFFSET: f64 = 0.00001;
 const SAME_ANGLE: f64 = 1e-9;
@@ -17,20 +16,24 @@ export const HIDDEN: i32 = 0;
 export const FACED: i32 = 1;
 export const GRAZED: i32 = 2;
 
+export class LightArc {
+    constructor(public direction: f64 = 0, public halfAngle: f64 = FULL_CIRCLE_HALF_ANGLE) {}
+}
+
 let angles = new StaticArray<f64>(INITIAL_RAY_CAPACITY);
 let angleCount: i32 = 0;
 let arcDirection: f64 = 0;
 let arcHalfAngle: f64 = FULL_CIRCLE_HALF_ANGLE;
 
-export let polygon = new StaticArray<f32>(INITIAL_RAY_CAPACITY * 2);
-export let polygonFloats: i32 = 0;
-
-export function computeVisibilityPolygon(originX: f64, originY: f64, radius: f64, hasArc: bool, direction: f64, halfAngle: f64): i32 {
+export function computeVisibilityPolygon(tileMap: TileMap, originX: f64, originY: f64, radius: f64, arc: LightArc | null, polygon: Polygon): Polygon {
+    const hasArc = arc !== null;
+    const direction = hasArc ? arc!.direction : 0;
+    const halfAngle = hasArc ? arc!.halfAngle : FULL_CIRCLE_HALF_ANGLE;
     arcDirection = hasArc ? direction : 0;
     arcHalfAngle = hasArc ? Math.min(halfAngle, FULL_CIRCLE_HALF_ANGLE) : FULL_CIRCLE_HALF_ANGLE;
     const isCone = arcHalfAngle < FULL_CIRCLE_HALF_ANGLE;
     angleCount = 0;
-    aimAtCornersNear(originX, originY, radius);
+    aimAtCornersNear(tileMap, originX, originY, radius);
     if (isCone) {
         addArcRim();
     } else {
@@ -41,12 +44,10 @@ export function computeVisibilityPolygon(originX: f64, originY: f64, radius: f64
     sortAngles(0, angleCount - 1);
     const rayCount = countDistinct();
     const originPoints: i32 = isCone ? 1 : 0;
-    ensurePolygonCapacity((rayCount + originPoints) * 2);
-
-    let point = 0;
+    polygon.clear();
+    polygon.reserve((rayCount + originPoints) * 2);
     if (isCone) {
-        unchecked(polygon[point++] = <f32>originX);
-        unchecked(polygon[point++] = <f32>originY);
+        polygon.add(<f32>originX, <f32>originY);
     }
     let previous = -Infinity;
     for (let i = 0; i < angleCount; i++) {
@@ -55,37 +56,31 @@ export function computeVisibilityPolygon(originX: f64, originY: f64, radius: f64
         previous = turn;
         const angle = arcDirection + turn;
         const directionX = Math.cos(angle), directionY = Math.sin(angle);
-        const hitDistance = castRay(originX, originY, directionX, directionY, radius);
+        const hitDistance = tileMap.raycast(originX, originY, directionX, directionY, radius);
         const distance = hitDistance < radius ? Math.min(hitDistance + LIT_SURFACE_DEPTH, radius) : radius;
-        unchecked(polygon[point++] = <f32>(originX + directionX * distance));
-        unchecked(polygon[point++] = <f32>(originY + directionY * distance));
+        polygon.add(<f32>(originX + directionX * distance), <f32>(originY + directionY * distance));
     }
-    polygonFloats = point;
-    return point;
+    return polygon;
 }
 
-function aimAtCornersNear(originX: f64, originY: f64, radius: f64): void {
+function aimAtCornersNear(tileMap: TileMap, originX: f64, originY: f64, radius: f64): void {
     const radiusSquared = radius * radius;
-    const lastCy = chunkOf(originY + radius), lastCx = chunkOf(originX + radius);
-    for (let cy = chunkOf(originY - radius); cy <= lastCy; cy++) {
-        for (let cx = chunkOf(originX - radius); cx <= lastCx; cx++) {
-            const slot = slotAt(cx, cy);
-            if (slot === NO_CHUNK) continue;
-            const first = slot * MAX_POINT_FLOATS;
-            const end = first + unchecked(chunkCornerFloats[slot]);
-            for (let i = first; i < end; i += 2) {
-                const cornerX = <f64>unchecked(chunkCorners[i]), cornerY = <f64>unchecked(chunkCorners[i + 1]);
-                const towardsX = cornerX - originX, towardsY = cornerY - originY;
-                if (towardsX * towardsX + towardsY * towardsY <= radiusSquared) {
-                    aimAtCorner(cornerX, cornerY, towardsX, towardsY);
-                }
+    const nearby = tileMap.chunksNear(originX, originY, radius);
+    for (let c = 0; c < nearby.length; c++) {
+        const chunk = unchecked(nearby[c]);
+        const corners = chunk.corners;
+        for (let i = 0; i < chunk.cornerFloats; i += 2) {
+            const cornerX = <f64>unchecked(corners[i]), cornerY = <f64>unchecked(corners[i + 1]);
+            const towardsX = cornerX - originX, towardsY = cornerY - originY;
+            if (towardsX * towardsX + towardsY * towardsY <= radiusSquared) {
+                aimAtCorner(tileMap, cornerX, cornerY, towardsX, towardsY);
             }
         }
     }
 }
 
-function aimAtCorner(cornerX: f64, cornerY: f64, towardsX: f64, towardsY: f64): void {
-    const sight = cornerSight(cornerX, cornerY, towardsX, towardsY);
+function aimAtCorner(tileMap: TileMap, cornerX: f64, cornerY: f64, towardsX: f64, towardsY: f64): void {
+    const sight = cornerSight(tileMap, cornerX, cornerY, towardsX, towardsY);
     if (sight === HIDDEN) return;
     const angle = Math.atan2(towardsY, towardsX);
     if (sight === GRAZED) {
@@ -96,15 +91,15 @@ function aimAtCorner(cornerX: f64, cornerY: f64, towardsX: f64, towardsY: f64): 
     }
 }
 
-export function cornerSight(cornerX: f64, cornerY: f64, towardsX: f64, towardsY: f64): i32 {
+export function cornerSight(tileMap: TileMap, cornerX: f64, cornerY: f64, towardsX: f64, towardsY: f64): i32 {
     if (towardsX === 0 || towardsY === 0) return GRAZED;
     const vertexX = <i32>Math.round(cornerX / TILE_SIZE), vertexY = <i32>Math.round(cornerY / TILE_SIZE);
     const behindX = towardsX > 0 ? vertexX - 1 : vertexX;
     const behindY = towardsY > 0 ? vertexY - 1 : vertexY;
     const aheadX = towardsX > 0 ? vertexX : vertexX - 1;
     const aheadY = towardsY > 0 ? vertexY : vertexY - 1;
-    if (isSolidTile(behindX, behindY)) return HIDDEN;
-    const isOneSideOpen = isSolidTile(aheadX, behindY) !== isSolidTile(behindX, aheadY);
+    if (tileMap.isSolidTile(behindX, behindY)) return HIDDEN;
+    const isOneSideOpen = tileMap.isSolidTile(aheadX, behindY) !== tileMap.isSolidTile(behindX, aheadY);
     return isOneSideOpen ? GRAZED : FACED;
 }
 
@@ -129,13 +124,6 @@ function addAngle(angle: f64): void {
         angles = grown;
     }
     unchecked(angles[angleCount++] = turn);
-}
-
-function ensurePolygonCapacity(floats: i32): void {
-    if (polygon.length >= floats) return;
-    let capacity = polygon.length;
-    while (capacity < floats) capacity *= 2;
-    polygon = new StaticArray<f32>(capacity);
 }
 
 function countDistinct(): i32 {
