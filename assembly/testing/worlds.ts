@@ -1,5 +1,5 @@
 import { CHUNK_SHIFT, CHUNK_TILES, DOOR, FLOOR, LAST_TILE, ROCK, TILE_SIZE, WALL } from '../world/constants';
-import { NO_CHUNK, addCorner, claimSlot, clearChunks, setChunkTile, slotAt } from '../world/chunks';
+import { NO_CHUNK, addCorner, addOpenFloor, claimSlot, clearChunks, setChunkTile, slotAt } from '../world/chunks';
 import { loadGeneratedChunk } from '../world/streaming';
 
 let rowsInUse: string[] = [];
@@ -16,6 +16,15 @@ function isFloorInRows(tileX: i32, tileY: i32): bool {
     const row = rowsInUse[tileY];
     if (tileX < 0 || tileX >= row.length) return false;
     return row.charAt(tileX) == '.';
+}
+
+function isSurroundedByFloorInRows(tileX: i32, tileY: i32): bool {
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if (!isFloorInRows(tileX + dx, tileY + dy)) return false;
+        }
+    }
+    return true;
 }
 
 function isCornerInRows(vx: i32, vy: i32): bool {
@@ -52,6 +61,9 @@ export function loadRows(rows: string[]): void {
                     const vx = cx * CHUNK_TILES + x, vy = cy * CHUNK_TILES + y;
                     if (isCornerInRows(vx, vy)) {
                         addCorner(slot, <f32>(<f64>vx * TILE_SIZE), <f32>(<f64>vy * TILE_SIZE));
+                    }
+                    if (isSurroundedByFloorInRows(vx, vy)) {
+                        addOpenFloor(slot, <f32>((<f64>vx + 0.5) * TILE_SIZE), <f32>((<f64>vy + 0.5) * TILE_SIZE));
                     }
                 }
             }
