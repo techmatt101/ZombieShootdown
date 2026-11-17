@@ -10,6 +10,14 @@ import { clearEvents as forgetEvents, events, pendingEventCount } from './game/e
 import { game } from './game/state';
 import { input } from './game/input';
 import { startSession, stepSession } from './game/session';
+import { MODE_BUNNIES } from './game/state';
+import {
+    buildFrame as buildFrameOutput, fanCount, fanFirst, fanFloatsQueued, fans, fansVersion, lights, lightsGlow, lightsQueued, markChunkBitmapReady,
+    memoriesQueued, memoryIds, memoryMasks, memoryQuads, memoryVersions, runs, runsQueued, shadowCount, shadowFirst, shadowFloatsQueued, shadows,
+    sprites, spritesQueued,
+} from './render/frame';
+import { buildDebugShapes, debugShapeCount, debugShapes, lightPointCount } from './render/debug';
+import { MEMORY_SIZE } from './lighting/mapMemory';
 
 const NO_DOOR_NEARBY: i32 = -1;
 
@@ -134,3 +142,42 @@ export function takeControl(id: i32): void {
     game.controlled = id;
     setEnabled(id, AI, false);
 }
+
+export function buildFrame(): void {
+    buildFrameOutput(game.mode !== MODE_BUNNIES);
+}
+
+export function spritesPointer(): usize { return changetype<usize>(sprites); }
+export function spriteCount(): i32 { return spritesQueued(); }
+export function runsPointer(): usize { return changetype<usize>(runs); }
+export function runCount(): i32 { return runsQueued(); }
+export function lightsPointer(): usize { return changetype<usize>(lights); }
+export function lightCount(): i32 { return lightsQueued(); }
+export function hasGlow(): bool { return lightsGlow(); }
+export function fansPointer(): usize { return changetype<usize>(fans); }
+export function fanFloats(): i32 { return fanFloatsQueued(); }
+export function fanVersion(): i32 { return fansVersion(); }
+export function fanFirstPointer(): usize { return changetype<usize>(fanFirst); }
+export function fanCountPointer(): usize { return changetype<usize>(fanCount); }
+export function shadowsPointer(): usize { return changetype<usize>(shadows); }
+export function shadowFloats(): i32 { return shadowFloatsQueued(); }
+export function shadowFirstPointer(): usize { return changetype<usize>(shadowFirst); }
+export function shadowCountPointer(): usize { return changetype<usize>(shadowCount); }
+export function memoryCount(): i32 { return memoriesQueued(); }
+export function memoryQuadsPointer(): usize { return changetype<usize>(memoryQuads); }
+export function memoryIdsPointer(): usize { return changetype<usize>(memoryIds); }
+export function memoryVersionsPointer(): usize { return changetype<usize>(memoryVersions); }
+export function memoryMasksPointer(): usize { return changetype<usize>(memoryMasks); }
+export function memorySize(): i32 { return MEMORY_SIZE; }
+
+export function chunkBitmapReady(slot: i32, cx: i32, cy: i32): bool {
+    return markChunkBitmapReady(slot, cx, cy);
+}
+
+export function buildDebug(): void {
+    buildDebugShapes();
+}
+
+export function debugPointer(): usize { return changetype<usize>(debugShapes); }
+export function debugCount(): i32 { return debugShapeCount(); }
+export function lightPoints(): i32 { return lightPointCount(); }

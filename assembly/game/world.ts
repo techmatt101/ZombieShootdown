@@ -1,6 +1,7 @@
 import { NO_CHUNK, releaseSlot, slotCx, slotCy } from '../world/chunks';
 import { collectChunksToLoad, collectChunksToUnload, loadCx, loadCy, loadGeneratedChunk, unloadList } from '../world/streaming';
 import { restoreMemory, storeMemory } from '../lighting/mapMemory';
+import { forgetChunkBitmap } from '../render/frame';
 import { depopulateChunk, populateChunk } from './spawners';
 import { populateWithZombies, releaseZombiesIn } from './ambient';
 import { recycleZombiesLeftIn } from './waves';
@@ -39,6 +40,7 @@ function loadChunk(cx: i32, cy: i32): void {
 function unloadChunk(slot: i32): void {
     const cx = unchecked(slotCx[slot]), cy = unchecked(slotCy[slot]);
     storeMemory(slot);
+    forgetChunkBitmap(slot);
     releaseSlot(slot);
     if (game.mode === MODE_AMBIENT) {
         releaseZombiesIn(cx, cy);

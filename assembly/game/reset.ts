@@ -12,6 +12,7 @@ import { clearDeadBodies } from './deadBodies';
 import { clearInput } from './input';
 import { installRules } from './rules';
 import { resetGame } from './state';
+import { clearFrame } from '../render/frame';
 
 export function resetEverything(mode: i32, seed: i32, screenCentreX: f64, screenCentreY: f64): void {
     installRules();
@@ -28,4 +29,5 @@ export function resetEverything(mode: i32, seed: i32, screenCentreX: f64, screen
     resetThinking();
     resetGame(mode, seed);
     resetCamera(screenCentreX, screenCentreY);
+    clearFrame();
 }
