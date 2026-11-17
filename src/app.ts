@@ -21,6 +21,7 @@ let currentGame : SinglePlayerGame | BunnyTesterGame | null = null;
 let restartCurrentGame : (() => void) | null = null;
 
 window.addEventListener('load', () => {
+    Config.wasmWorldgen = new URLSearchParams(location.search).has('wasm');
     ui = new InterfaceController({
         startArcade: arcadeGameSetup,
         startDevLevel: devLevelSetup,

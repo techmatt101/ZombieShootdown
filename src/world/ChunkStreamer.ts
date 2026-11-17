@@ -72,13 +72,20 @@ export class ChunkStreamer implements IObserver<ChunkEvent>, ChunkSource {
     #eventHandler = new EventHandler<ChunkEvent>();
     #loadWaiters : Array<{ range : ChunkRange; resolve : () => void }> = [];
 
-    constructor(seed : number) {
+    readonly usesWasmGenerator : boolean;
+
+    constructor(seed : number, usesWasmGenerator = false) {
         this.seed = seed;
+        this.usesWasmGenerator = usesWasmGenerator;
     }
 
     async start(atlas : TileAtlas) {
         const worker = new Worker(new URL('../workers/worldgen.ts', import.meta.url), { type: 'module' });
         worker.addEventListener('message', (e : MessageEvent<WorldgenResponse>) => this.#onChunkGenerated(e.data));
+        if (this.usesWasmGenerator) {
+            const useWasm : WorldgenRequest = { type: 'useWasm' };
+            worker.postMessage(useWasm);
+        }
         const colours = await createImageBitmap(atlas.colours);
         const turnedNormals : ImageBitmap[] = [];
         for (let i = 0; i < atlas.turnedNormals.length; i++) {

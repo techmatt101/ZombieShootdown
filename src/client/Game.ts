@@ -77,7 +77,7 @@ export abstract class Game {
         this.canvas = new Canvas(byId<HTMLCanvasElement>('game'));
         this.hud = new HudCanvas(byId<HTMLCanvasElement>('hud'));
 
-        this.chunks = new ChunkStreamer(seed);
+        this.chunks = new ChunkStreamer(seed, Config.wasmWorldgen);
         this.tileMap = new TileMap(this.chunks);
         this.camera = new Camera(this.canvas.center);
         this.#crosshair = new Crosshair(this.camera);

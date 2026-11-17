@@ -1,0 +1,12 @@
+{
+  "entries": ["assembly/generateChunk.ts"],
+  "options": {
+    "outFile": "src/world/wasm/generateChunk.wasm",
+    "runtime": "stub",
+    "exportRuntime": false,
+    "noAssert": true,
+    "optimizeLevel": 3,
+    "shrinkLevel": 0,
+    "converge": false
+  }
+}

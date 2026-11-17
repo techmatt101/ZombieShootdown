@@ -73,6 +73,17 @@ describe('ChunkStreamer', () => {
         expect(FakeWorker.latest.requests[0].type).toBe('atlas');
     });
 
+    it('generates with the TypeScript generator unless asked for wasm', async () => {
+        await startedStreamer();
+        expect(FakeWorker.latest.requests.some((request) => request.type === 'useWasm')).toBe(false);
+    });
+
+    it('switches the worker to the wasm generator before anything else when asked', async () => {
+        const streamer = new ChunkStreamer(9, true);
+        await streamer.start(fakeTileAtlas());
+        expect(FakeWorker.latest.requests[0]).toEqual({ type: 'useWasm' });
+    });
+
     it('hands the worker its colours and every turned normal map as bitmaps, with the normals left untouched', async () => {
         await startedStreamer();
         const request = FakeWorker.latest.requests[0];

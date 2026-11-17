@@ -13,16 +13,19 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "pnpm build:wasm && vite",
+    "build": "pnpm build:wasm && tsc --noEmit && vite build",
+    "build:wasm": "asc --config asconfig.json",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
-    "test": "vitest run",
-    "check": "tsc --noEmit && oxlint src && vitest run"
+    "test": "pnpm build:wasm && vitest run",
+    "bench": "pnpm build:wasm && VITE_BENCH=1 vitest run src/world/worldgenBenchmark.test.ts --silent=false",
+    "check": "pnpm build:wasm && tsc --noEmit && oxlint src && vitest run"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
+    "assemblyscript": "^0.28.20",
     "oxlint": "^1.93.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
