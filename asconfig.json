@@ -1,12 +1,18 @@
 {
-  "entries": ["assembly/generateChunk.ts"],
+  "targets": {
+    "release": {
+      "noAssert": true,
+      "optimizeLevel": 3,
+      "shrinkLevel": 0,
+      "converge": false
+    },
+    "debug": {
+      "debug": true,
+      "sourceMap": true,
+      "optimizeLevel": 0
+    }
+  },
   "options": {
-    "outFile": "src/world/wasm/generateChunk.wasm",
-    "runtime": "stub",
-    "exportRuntime": false,
-    "noAssert": true,
-    "optimizeLevel": 3,
-    "shrinkLevel": 0,
-    "converge": false
+    "exportRuntime": false
   }
 }

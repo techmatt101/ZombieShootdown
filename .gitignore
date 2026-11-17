@@ -19,3 +19,4 @@ Desktop.ini
 
 # AssemblyScript output
 src/world/wasm/
+src/engine/wasm/

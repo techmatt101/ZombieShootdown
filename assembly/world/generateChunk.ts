@@ -1,12 +1,5 @@
-const TILE_SIZE: f64 = 42;
-const CHUNK_TILES: i32 = 16;
-const LAST_TILE: i32 = CHUNK_TILES - 1;
-const TILE_COUNT: i32 = CHUNK_TILES * CHUNK_TILES;
-
-const ROCK: u8 = 0;
-const WALL: u8 = 1;
-const FLOOR: u8 = 2;
-const DOOR: u8 = 3;
+import { CHUNK_TILES, LAST_TILE, TILE_COUNT, TILE_SIZE, ROCK, WALL, FLOOR, DOOR, tileIndex } from './constants';
+import { Random, hashCoords } from './random';
 
 const DIRECTION_NONE: u8 = 0;
 const DIRECTION_NORTH: u8 = 1;
@@ -18,8 +11,8 @@ const DIRECTION_SOUTH_WEST: u8 = 6;
 const DIRECTION_WEST: u8 = 7;
 const DIRECTION_NORTH_WEST: u8 = 8;
 
-const DOOR_SIDE_TOP: i32 = 0;
-const DOOR_SIDE_LEFT: i32 = 1;
+export const DOOR_SIDE_TOP: i32 = 0;
+export const DOOR_SIDE_LEFT: i32 = 1;
 
 const OPENING_CHANCE: f64 = 0.75;
 const DOOR_CHANCE: f64 = 0.6;
@@ -34,7 +27,7 @@ const MAX_ROOM_SIZE: i32 = 9;
 const SECOND_ROOM_CHANCE: f64 = 0.6;
 const ROOM_CORRIDOR_WIDTH: i32 = 2;
 const MIN_ZOMBIES_PER_ROOM: i32 = 2;
-const MAX_ZOMBIES_PER_ROOM: i32 = 5;
+export const MAX_ZOMBIES_PER_ROOM: i32 = 5;
 const LAMP_SALT: i32 = 4;
 const LAMP_CHANCE_PER_ROOM: f64 = 0.7;
 const WALL_LIGHT_SALT: i32 = 5;
@@ -53,49 +46,13 @@ const BOTTOM: i32 = 1;
 const LEFT: i32 = 2;
 const RIGHT: i32 = 3;
 
-const MAX_ROOMS: i32 = 2;
+export const MAX_ROOMS: i32 = 2;
 const MAX_ROOM_TILES: i32 = MAX_ROOM_SIZE * MAX_ROOM_SIZE;
-const MAX_DOORS: i32 = 2;
-const INTS_PER_DOOR: i32 = 3;
+export const MAX_DOORS: i32 = 2;
+export const INTS_PER_DOOR: i32 = 3;
 const MAX_WALL_LIGHTS: i32 = 64;
-const FLOATS_PER_LAMP_SPAWN: i32 = 3;
-const FLOATS_PER_WALL_LIGHT_SPAWN: i32 = 4;
-
-class Random {
-    state: u32 = 0;
-
-    seed(value: u32): void {
-        this.state = value;
-    }
-
-    next(): f64 {
-        const state = this.state + 0x6d2b79f5;
-        this.state = state;
-        let mixed: u32 = (state ^ (state >> 15)) * (1 | state);
-        mixed = (mixed + (mixed ^ (mixed >> 7)) * (61 | mixed)) ^ mixed;
-        return <f64>(mixed ^ (mixed >> 14)) / 4294967296.0;
-    }
-
-    int(min: i32, max: i32): i32 {
-        return <i32>Math.floor(this.next() * <f64>(max - min + 1)) + min;
-    }
-}
-
-function mixHash(hash: u32, value: u32): u32 {
-    const mixed = (hash ^ value) * 0x9e3779b1;
-    return mixed ^ (mixed >> 15);
-}
-
-function hashCoords(seed: i32, salt: i32, cx: i32, cy: i32): u32 {
-    let hash: u32 = 0x811c9dc5;
-    hash = mixHash(hash, seed);
-    hash = mixHash(hash, salt);
-    hash = mixHash(hash, cx);
-    hash = mixHash(hash, cy);
-    hash = (hash ^ (hash >> 16)) * 0x85ebca6b;
-    hash = (hash ^ (hash >> 13)) * 0xc2b2ae35;
-    return hash ^ (hash >> 16);
-}
+export const FLOATS_PER_LAMP_SPAWN: i32 = 3;
+export const FLOATS_PER_WALL_LIGHT_SPAWN: i32 = 4;
 
 const chunkRandom = new Random();
 const edgeRandom = new Random();
@@ -119,29 +76,23 @@ const openTileX = new StaticArray<i32>(MAX_ROOM_TILES);
 const openTileY = new StaticArray<i32>(MAX_ROOM_TILES);
 let openTileCount: i32 = 0;
 
-const tiles = new StaticArray<u8>(TILE_COUNT);
-const wallDirections = new StaticArray<u8>(TILE_COUNT);
-const floorRotations = new StaticArray<u8>(TILE_COUNT);
-const corners = new StaticArray<f32>(TILE_COUNT * 2);
-const openFloor = new StaticArray<f32>(TILE_COUNT * 2);
-const zombieSpawns = new StaticArray<f32>(MAX_ROOMS * MAX_ZOMBIES_PER_ROOM * 2);
-const lampSpawns = new StaticArray<f32>(MAX_ROOMS * FLOATS_PER_LAMP_SPAWN);
-const wallLightSpawns = new StaticArray<f32>(MAX_WALL_LIGHTS * FLOATS_PER_WALL_LIGHT_SPAWN);
-const doors = new StaticArray<i32>(MAX_DOORS * INTS_PER_DOOR);
+export const tiles = new StaticArray<u8>(TILE_COUNT);
+export const wallDirections = new StaticArray<u8>(TILE_COUNT);
+export const floorRotations = new StaticArray<u8>(TILE_COUNT);
+export const corners = new StaticArray<f32>(TILE_COUNT * 2);
+export const openFloor = new StaticArray<f32>(TILE_COUNT * 2);
+export const zombieSpawns = new StaticArray<f32>(MAX_ROOMS * MAX_ZOMBIES_PER_ROOM * 2);
+export const lampSpawns = new StaticArray<f32>(MAX_ROOMS * FLOATS_PER_LAMP_SPAWN);
+export const wallLightSpawns = new StaticArray<f32>(MAX_WALL_LIGHTS * FLOATS_PER_WALL_LIGHT_SPAWN);
+export const doors = new StaticArray<i32>(MAX_DOORS * INTS_PER_DOOR);
 
 let cornerFloats: i32 = 0;
 let openFloorFloats: i32 = 0;
 let zombieSpawnFloats: i32 = 0;
 let lampSpawnFloats: i32 = 0;
 let wallLightSpawnFloats: i32 = 0;
-let doorCount: i32 = 0;
+let placedDoorCount: i32 = 0;
 
-@inline
-function tileIndex(x: i32, y: i32): i32 {
-    return x + y * CHUNK_TILES;
-}
-
-@inline
 function tileCentre(tile: i32): f32 {
     return <f32>((<f64>tile + 0.5) * TILE_SIZE);
 }
@@ -173,14 +124,12 @@ function placeChunkOpenings(seed: i32, cx: i32, cy: i32): void {
     placeEdgeOpening(RIGHT, seed, VERTICAL_EDGE, cx + 1, cy);
 }
 
-@inline
 function covers(side: i32, position: i32): bool {
     if (!unchecked(openingExists[side])) return false;
     const start = unchecked(openingStart[side]);
     return position >= start && position < start + unchecked(openingWidth[side]);
 }
 
-@inline
 function clampInner(value: i32): i32 {
     return min(max(value, INNER_MIN), INNER_MAX);
 }
@@ -237,12 +186,10 @@ function placeRoom(): void {
     roomCount++;
 }
 
-@inline
 function roomCentreX(room: i32, corridorWidth: i32): i32 {
     return unchecked(roomX[room]) + (unchecked(roomWidth[room]) - corridorWidth) / 2;
 }
 
-@inline
 function roomCentreY(room: i32, corridorWidth: i32): i32 {
     return unchecked(roomY[room]) + (unchecked(roomHeight[room]) - corridorWidth) / 2;
 }
@@ -344,7 +291,7 @@ function isSurroundedByFloor(x: i32, y: i32): bool {
 }
 
 function placeOwnedDoors(): void {
-    doorCount = 0;
+    placedDoorCount = 0;
     if (unchecked(openingExists[TOP]) && unchecked(openingHasDoor[TOP])) {
         addDoor(DOOR_SIDE_TOP, unchecked(openingStart[TOP]), unchecked(openingWidth[TOP]));
     }
@@ -354,15 +301,15 @@ function placeOwnedDoors(): void {
 }
 
 function addDoor(side: i32, start: i32, width: i32): void {
-    const offset = doorCount * INTS_PER_DOOR;
+    const offset = placedDoorCount * INTS_PER_DOOR;
     unchecked(doors[offset] = side);
     unchecked(doors[offset + 1] = start);
     unchecked(doors[offset + 2] = width);
-    doorCount++;
+    placedDoorCount++;
 }
 
 function isDoorTile(x: i32, y: i32): bool {
-    for (let i = 0; i < doorCount; i++) {
+    for (let i = 0; i < placedDoorCount; i++) {
         const offset = i * INTS_PER_DOOR;
         const isTop = unchecked(doors[offset]) == DOOR_SIDE_TOP;
         const position = isTop ? x : y;
@@ -375,7 +322,6 @@ function isDoorTile(x: i32, y: i32): bool {
     return false;
 }
 
-@inline
 function letsLightThroughWhenDoorsClosed(x: i32, y: i32): bool {
     return isFloor(x, y) && !isDoorTile(x, y);
 }
@@ -512,7 +458,7 @@ function placeWallLights(seed: i32, cx: i32, cy: i32): void {
     }
 }
 
-export function generate(seed: i32, cx: i32, cy: i32): void {
+export function generateChunk(seed: i32, cx: i32, cy: i32): void {
     chunkRandom.seed(hashCoords(seed, CHUNK_SALT, cx, cy));
     placeChunkOpenings(seed, cx, cy);
     layOutFloor();
@@ -523,19 +469,9 @@ export function generate(seed: i32, cx: i32, cy: i32): void {
     placeWallLights(seed, cx, cy);
 }
 
-export function tilesPointer(): usize { return changetype<usize>(tiles); }
-export function wallDirectionsPointer(): usize { return changetype<usize>(wallDirections); }
-export function floorRotationsPointer(): usize { return changetype<usize>(floorRotations); }
-export function cornersPointer(): usize { return changetype<usize>(corners); }
-export function openFloorPointer(): usize { return changetype<usize>(openFloor); }
-export function zombieSpawnsPointer(): usize { return changetype<usize>(zombieSpawns); }
-export function lampSpawnsPointer(): usize { return changetype<usize>(lampSpawns); }
-export function wallLightSpawnsPointer(): usize { return changetype<usize>(wallLightSpawns); }
-export function doorsPointer(): usize { return changetype<usize>(doors); }
-
 export function cornerFloatCount(): i32 { return cornerFloats; }
 export function openFloorFloatCount(): i32 { return openFloorFloats; }
 export function zombieSpawnFloatCount(): i32 { return zombieSpawnFloats; }
 export function lampSpawnFloatCount(): i32 { return lampSpawnFloats; }
 export function wallLightSpawnFloatCount(): i32 { return wallLightSpawnFloats; }
-export function doorCountValue(): i32 { return doorCount; }
+export function doorCount(): i32 { return placedDoorCount; }
