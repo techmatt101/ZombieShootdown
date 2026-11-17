@@ -15,6 +15,11 @@ const projectiles = new StaticArray<i32>(MAX_ENTITIES);
 let bodyCount: i32 = 0;
 let projectileCount: i32 = 0;
 let pairs: i32 = 0;
+let hasWorld: bool = true;
+
+export function setWorldCollisions(isOn: bool): void {
+    hasWorld = isOn;
+}
 
 export function pairsTested(): i32 {
     return pairs;
@@ -39,9 +44,11 @@ export function collide(): void {
         const id = unchecked(bodies[i]);
         if (isOn(id, COLLISION)) collideWithNearbyBodies(id);
     }
-    for (let i = 0; i < bodyCount; i++) {
-        const id = unchecked(bodies[i]);
-        if (isOn(id, MOVEMENT) && isOn(id, COLLISION)) collideWithTiles(id);
+    if (hasWorld) {
+        for (let i = 0; i < bodyCount; i++) {
+            const id = unchecked(bodies[i]);
+            if (isOn(id, MOVEMENT) && isOn(id, COLLISION)) collideWithTiles(id);
+        }
     }
     for (let i = 0; i < projectileCount; i++) {
         const id = unchecked(projectiles[i]);
@@ -190,7 +197,7 @@ function sweepProjectile(id: i32): void {
         }
     }
 
-    const wallFraction = wallEntryAlong(fromX, fromY, toX, toY);
+    const wallFraction = hasWorld ? wallEntryAlong(fromX, fromY, toX, toY) : NO_HIT;
     if (target >= 0 && nearest <= wallFraction) {
         placeAlongSweep(id, fromX, fromY, toX, toY, nearest);
         unchecked(touching[target] = true);

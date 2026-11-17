@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, CHUNK_TILES, TILE_SIZE, tileIndex } from './constants';
-import type { ChunkData } from './generateChunk';
+import type { ChunkTiles } from './wasmChunkGenerator';
 import { ATLAS_TILE_SIZE, QUARTER_TURN, type TileAtlas } from './tileAtlas';
 import { TileType } from './TileType';
 
@@ -13,7 +13,7 @@ export interface RenderedChunk {
     normals : ImageBitmap;
 }
 
-export function renderChunk(chunk : ChunkData, atlas : TileAtlas) : RenderedChunk {
+export function renderChunk(chunk : ChunkTiles, atlas : TileAtlas) : RenderedChunk {
     const turnedNormals = atlas.turnedNormals;
     return {
         bitmap: paintTiles(chunk, () => atlas.colours),
@@ -21,7 +21,7 @@ export function renderChunk(chunk : ChunkData, atlas : TileAtlas) : RenderedChun
     };
 }
 
-function paintTiles(chunk : ChunkData, atlasTurnedBy : (quarterTurns : number) => CanvasImageSource) : ImageBitmap {
+function paintTiles(chunk : ChunkTiles, atlasTurnedBy : (quarterTurns : number) => CanvasImageSource) : ImageBitmap {
     const canvas = new OffscreenCanvas(CHUNK_SIZE, CHUNK_SIZE);
     const ctx = canvas.getContext('2d');
     if (ctx === null) {

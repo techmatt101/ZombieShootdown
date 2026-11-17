@@ -26,7 +26,7 @@ describe('flicker', () => {
     });
 
     test('flickers differently for each seed', () => {
-        expect(flickerAt(10, 1) == flickerAt(10, 2)).equal(false);
+        expect(flickerAt(10, 1) === flickerAt(10, 2)).equal(false);
     });
 
     test('flickers the torch around the brightness it is given', () => {
@@ -80,8 +80,9 @@ describe('muzzle flash', () => {
         const player = spawnPlayer(100, 100);
         const flash = spawnMuzzleFlash(player);
         expect(intensity[flash]).equal(0);
-        expect(isOn(flash, SPRITE)).equal(true);
+        expect(isOn(flash, SPRITE)).equal(false);
         fadeMuzzleFlash(flash, spawnGun(), 0.1);
+        expect(isOn(flash, SPRITE)).equal(false);
         expect(intensity[flash]).equal(0);
     });
 
@@ -126,10 +127,10 @@ describe('gathering lights', () => {
         let hasLit = false, hasBroken = false, hasFar = false, hasPlayer = false;
         for (let i = 0; i < lightCount(); i++) {
             const id = frameLights[i];
-            if (id == lit) hasLit = true;
-            if (id == broken) hasBroken = true;
-            if (id == far) hasFar = true;
-            if (id == player) hasPlayer = true;
+            if (id === lit) hasLit = true;
+            if (id === broken) hasBroken = true;
+            if (id === far) hasFar = true;
+            if (id === player) hasPlayer = true;
         }
         expect(hasPlayer).equal(true);
         expect(hasLit).equal(true);

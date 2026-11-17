@@ -2,26 +2,24 @@ import './styles/style.css';
 import { BunnyTesterGame } from './client/BunnyTesterGame';
 import { DebugTool } from './client/DebugTool';
 import { InterfaceController } from './client/InterfaceController';
-import { AmbientZombieLogic } from './client/logic/AmbientZombieLogic';
-import { SinglePlayerWaveLogic } from './client/logic/SinglePlayerWaveLogic';
-import { SinglePlayerGame, type LogicFactory } from './client/SinglePlayerGame';
+import { Game } from './client/Game';
 import { Config } from './config';
+import { GameMode, loadEngine } from './engine/Engine';
 import { byId } from './lib/dom';
 
 declare global {
     interface Window {
-        game? : SinglePlayerGame | BunnyTesterGame;
+        game? : Game | BunnyTesterGame;
         debug? : DebugTool;
     }
 }
 
 export let ui! : InterfaceController;
 
-let currentGame : SinglePlayerGame | BunnyTesterGame | null = null;
+let currentGame : Game | BunnyTesterGame | null = null;
 let restartCurrentGame : (() => void) | null = null;
 
 window.addEventListener('load', () => {
-    Config.wasmWorldgen = new URLSearchParams(location.search).has('wasm');
     ui = new InterfaceController({
         startArcade: arcadeGameSetup,
         startDevLevel: devLevelSetup,
@@ -36,23 +34,27 @@ function worldSeed() {
     return seedParam === null ? Math.floor(Math.random() * 2 ** 32) : Number(seedParam) >>> 0;
 }
 
-function replaceCurrentGame(game : SinglePlayerGame | BunnyTesterGame | null) {
+function replaceCurrentGame(game : Game | BunnyTesterGame | null) {
     currentGame?.dispose();
     currentGame = game;
     if (Config.debug) {
         window.game = game ?? undefined;
-        window.debug = game instanceof SinglePlayerGame ? new DebugTool(game) : undefined;
+        window.debug = game instanceof Game ? new DebugTool(game.engine) : undefined;
     }
 }
 
-function startSinglePlayerGame(createLogic : LogicFactory) {
+function startGame(mode : GameMode) {
     const overlay = byId('overlay');
     overlay.textContent = 'Loading...';
     overlay.hidden = false;
-    const game = new SinglePlayerGame(worldSeed(), createLogic);
-    replaceCurrentGame(game);
-    restartCurrentGame = () => startSinglePlayerGame(createLogic);
-    game.load().catch((error : unknown) => showLoadFailure(overlay, error));
+    restartCurrentGame = () => startGame(mode);
+    loadEngine()
+        .then((engine) => {
+            const game = new Game(engine, worldSeed(), mode);
+            replaceCurrentGame(game);
+            return game.load();
+        })
+        .catch((error : unknown) => showLoadFailure(overlay, error));
 }
 
 function showLoadFailure(overlay : HTMLElement, error : unknown) {
@@ -62,18 +64,22 @@ function showLoadFailure(overlay : HTMLElement, error : unknown) {
 }
 
 function arcadeGameSetup() {
-    startSinglePlayerGame((level) => new SinglePlayerWaveLogic(level));
+    startGame(GameMode.WAVES);
 }
 
 function devLevelSetup() {
-    startSinglePlayerGame((level) => new AmbientZombieLogic(level));
+    startGame(GameMode.AMBIENT);
 }
 
 function bunnyTestSetup() {
-    const game = new BunnyTesterGame();
-    replaceCurrentGame(game);
     restartCurrentGame = bunnyTestSetup;
-    game.load().catch((error : unknown) => showLoadFailure(byId('overlay'), error));
+    loadEngine()
+        .then((engine) => {
+            const game = new BunnyTesterGame(engine);
+            replaceCurrentGame(game);
+            return game.load();
+        })
+        .catch((error : unknown) => showLoadFailure(byId('overlay'), error));
 }
 
 function restartGame() {

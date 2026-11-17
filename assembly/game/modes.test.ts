@@ -2,7 +2,7 @@ import { describe, expect, test } from 'assemblyscript-unittest-framework/assemb
 import { CHUNK_SIZE } from '../world/constants';
 import { slotAt } from '../world/chunks';
 import { AI, KIND_DEAD_ZOMBIE, KIND_DOOR, KIND_LAMP, KIND_WALL_LIGHT, KIND_ZOMBIE, alive, entityBound, flushRemovals, isOn, kind, posX, posY, spawnKey } from '../entities/store';
-import { doorOpen, health, lampBroken, cropX } from '../entities/components';
+import { doorOpen, lampBroken, cropX } from '../entities/components';
 import { takeDamage } from '../systems/damage';
 import { toggleDoor } from '../systems/doors';
 import { breakLamp } from '../systems/lights';
@@ -10,8 +10,8 @@ import { rememberDoor } from './spawners';
 import { EVENT_CHUNK_LOADED, EVENT_GAME_OVER, EVENT_WAVE_STARTED, INTS_PER_EVENT, clearEvents, events, pendingEventCount } from './events';
 import { isInCurrentOrUpcomingView } from './camera';
 import { MODE_AMBIENT, MODE_WAVES, game } from './state';
-import { spawnPlayerRig, startSession, stepSession } from './session';
-import { loadAllAround, streamWorld } from './world';
+import { startSession, stepSession } from './session';
+import { streamWorld } from './world';
 import { deadBodyCount, placeDeadBody } from './deadBodies';
 import { aliveSpawnCount } from './ambient';
 import { SCREEN_CENTRE_X, SCREEN_CENTRE_Y } from '../testing/level';
@@ -21,21 +21,21 @@ const SEED: i32 = 1234;
 function countOf(entityKind: u8): i32 {
     let count = 0;
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == entityKind) count++;
+        if (alive[id] && kind[id] === entityKind) count++;
     }
     return count;
 }
 
 function firstOf(entityKind: u8): i32 {
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == entityKind) return id;
+        if (alive[id] && kind[id] === entityKind) return id;
     }
     return -1;
 }
 
 function eventSeen(type: i32): bool {
     for (let i = 0; i < pendingEventCount(); i++) {
-        if (events[i * INTS_PER_EVENT] == type) return true;
+        if (events[i * INTS_PER_EVENT] === type) return true;
     }
     return false;
 }
@@ -43,7 +43,7 @@ function eventSeen(type: i32): bool {
 function killAllZombies(): void {
     const zombies: i32[] = [];
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == KIND_ZOMBIE && isOn(id, AI)) zombies.push(id);
+        if (alive[id] && kind[id] === KIND_ZOMBIE && isOn(id, AI)) zombies.push(id);
     }
     for (let i = 0; i < zombies.length; i++) takeDamage(zombies[i], 1000);
     flushRemovals();
@@ -58,14 +58,14 @@ function walkAwayAndBack(): void {
 function aliveZombieKeys(): Set<u64> {
     const keys = new Set<u64>();
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == KIND_ZOMBIE) keys.add(spawnKey[id]);
+        if (alive[id] && kind[id] === KIND_ZOMBIE) keys.add(spawnKey[id]);
     }
     return keys;
 }
 
 function hasZombieWithKey(key: u64): bool {
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == KIND_ZOMBIE && spawnKey[id] == key) return true;
+        if (alive[id] && kind[id] === KIND_ZOMBIE && spawnKey[id] === key) return true;
     }
     return false;
 }
@@ -74,7 +74,7 @@ const STRIDE: f64 = CHUNK_SIZE / 2;
 
 function walkPlayerTo(x: f64, y: f64): void {
     let atX = posX[game.player], atY = posY[game.player];
-    while (atX != x || atY != y) {
+    while (atX !== x || atY !== y) {
         atX = Math.abs(x - atX) <= STRIDE ? x : atX + (x > atX ? STRIDE : -STRIDE);
         atY = Math.abs(y - atY) <= STRIDE ? y : atY + (y > atY ? STRIDE : -STRIDE);
         posX[game.player] = atX;
@@ -106,7 +106,7 @@ describe('session', () => {
         expect(game.isOver).equal(true);
         let overs = 0;
         for (let i = 0; i < pendingEventCount(); i++) {
-            if (events[i * INTS_PER_EVENT] == EVENT_GAME_OVER) overs++;
+            if (events[i * INTS_PER_EVENT] === EVENT_GAME_OVER) overs++;
         }
         expect(overs).equal(1);
     });
@@ -119,7 +119,7 @@ describe('wave mode', () => {
         expect(countOf(KIND_ZOMBIE)).equal(4);
         expect(eventSeen(EVENT_WAVE_STARTED)).equal(true);
         for (let id = 0; id < entityBound(); id++) {
-            if (alive[id] && kind[id] == KIND_ZOMBIE) {
+            if (alive[id] && kind[id] === KIND_ZOMBIE) {
                 expect(isInCurrentOrUpcomingView(posX[id], posY[id], 64)).equal(false);
             }
         }
@@ -200,7 +200,7 @@ describe('spawners', () => {
         walkAwayAndBack();
         let reopened = false;
         for (let id = 0; id < entityBound(); id++) {
-            if (alive[id] && kind[id] == KIND_DOOR && posX[id] == doorX && posY[id] == doorY) reopened = doorOpen[id];
+            if (alive[id] && kind[id] === KIND_DOOR && posX[id] === doorX && posY[id] === doorY) reopened = doorOpen[id];
         }
         expect(reopened).equal(true);
     });
@@ -214,7 +214,7 @@ describe('spawners', () => {
         walkAwayAndBack();
         let found = false;
         for (let id = 0; id < entityBound(); id++) {
-            if (alive[id] && kind[id] == KIND_LAMP && posX[id] == x && posY[id] == y) found = lampBroken[id];
+            if (alive[id] && kind[id] === KIND_LAMP && posX[id] === x && posY[id] === y) found = lampBroken[id];
         }
         expect(found).equal(true);
     });
@@ -228,7 +228,7 @@ describe('spawners', () => {
         walkAwayAndBack();
         let found = false;
         for (let id = 0; id < entityBound(); id++) {
-            if (alive[id] && kind[id] == KIND_WALL_LIGHT && posX[id] == x && posY[id] == y) found = lampBroken[id];
+            if (alive[id] && kind[id] === KIND_WALL_LIGHT && posX[id] === x && posY[id] === y) found = lampBroken[id];
         }
         expect(found).equal(true);
     });

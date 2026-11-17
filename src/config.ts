@@ -3,8 +3,6 @@ import type { KeyMappings } from './lib/controllers/KeyMapper';
 export interface GameConfig {
     debug : boolean;
     sound : boolean;
-    lighting : boolean;
-    wasmWorldgen : boolean;
     skipMenu : boolean;
     keyMappings : KeyMappings;
     gamepadKeyMappings : KeyMappings;
@@ -13,8 +11,6 @@ export interface GameConfig {
 export const Config : GameConfig = {
     debug: import.meta.env.DEV,
     sound: false,
-    lighting: true,
-    wasmWorldgen: false,
     skipMenu: false,
 
     keyMappings: {

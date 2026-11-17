@@ -35,8 +35,8 @@ describe('chunk table', () => {
         }
         for (let cy = -5; cy <= 5; cy++) {
             for (let cx = -5; cx <= 5; cx++) {
-                const isReleased = cy == 0 && (cx + 5) % 2 == 0;
-                expect(slotAt(cx, cy) == NO_CHUNK).equal(isReleased);
+                const isReleased = cy === 0 && (cx + 5) % 2 === 0;
+                expect(slotAt(cx, cy) === NO_CHUNK).equal(isReleased);
             }
         }
         expect(loadedChunkCount()).equal(11 * 11 - 6);

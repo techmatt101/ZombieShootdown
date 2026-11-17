@@ -1,4 +1,4 @@
-import type { Camera } from '../Camera';
+import type { ViewCamera } from '../../engine/EngineCamera';
 import type { GamepadController } from './GamepadController';
 import type { IInputController } from './IInputController';
 import type { InputState } from './InputState';
@@ -6,11 +6,11 @@ import type { KeyMappings } from './KeyMapper';
 
 export class GamepadAdaptor implements IInputController {
     #gamepadController : GamepadController;
-    #camera : Camera;
+    #camera : ViewCamera;
     #inputState! : InputState;
 
 
-    constructor(gamepadController : GamepadController, camera : Camera) {
+    constructor(gamepadController : GamepadController, camera : ViewCamera) {
         this.#gamepadController = gamepadController;
         this.#camera = camera;
     }

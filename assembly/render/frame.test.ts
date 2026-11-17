@@ -25,7 +25,7 @@ function playerAt(x: f64, y: f64): i32 {
 
 function runIndexWithTexture(textureId: i32): i32 {
     for (let i = 0; i < runsQueued(); i++) {
-        if (runs[i * INTS_PER_RUN] == textureId) return i;
+        if (runs[i * INTS_PER_RUN] === textureId) return i;
     }
     return -1;
 }
@@ -124,7 +124,7 @@ describe('frame lights', () => {
         expect(lights[14]).equal(-2);
         let torchOffset = -1;
         for (let i = 0; i < lightsQueued(); i++) {
-            if (lights[i * FLOATS_PER_LIGHT + 2] == 700) torchOffset = i * FLOATS_PER_LIGHT;
+            if (lights[i * FLOATS_PER_LIGHT + 2] === 700) torchOffset = i * FLOATS_PER_LIGHT;
         }
         expect(torchOffset).greaterThan(0);
         expect(lights[torchOffset + 12]).closeTo(1, 1e-6);

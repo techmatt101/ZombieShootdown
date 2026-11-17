@@ -3,7 +3,7 @@ import { GamepadAdaptor } from './GamepadAdaptor';
 import { GamepadController } from './GamepadController';
 import { InputAction } from './InputAction';
 import { InputState } from './InputState';
-import { Camera } from '../Camera';
+import { FixedCamera } from '../../testing/fixedCamera';
 
 interface FakeGamepad {
     axes : number[];
@@ -70,7 +70,7 @@ describe('GamepadController', () => {
 
 describe('GamepadAdaptor', () => {
     it('moves with the left stick and takes over aiming with the right stick', () => {
-        const camera = new Camera({ x: 600, y: 300 });
+        const camera = new FixedCamera(600, 300);
         const controller = new GamepadController();
         const adaptor = new GamepadAdaptor(controller, camera);
         const state = new InputState();

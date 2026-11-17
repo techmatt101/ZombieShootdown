@@ -1,6 +1,6 @@
 import {
     KIND_BULLET, KIND_BUNNY, KIND_DEAD_ZOMBIE, KIND_DOOR, KIND_GUN, KIND_LAMP, KIND_MUZZLE_FLASH, KIND_PLAYER, KIND_TORCH, KIND_WALL_LIGHT, KIND_ZOMBIE,
-    INTERACTABLE, NO_ENTITY, addComponents, createEntity, facing, height, width,
+    INTERACTABLE, NO_ENTITY, SPRITE, addComponents, createEntity, facing, height, setEnabled, width,
 } from './store';
 import {
     COLLIDES_WITH_EVERYTHING, LAYER_DEFAULT, LAYER_ENEMY, LAYER_PLAYER, LAYER_PROJECTILE, LAYER_PROP, NO_TEXTURE, PLAYER_SHOT,
@@ -8,7 +8,7 @@ import {
     addAI, addAnimation, addCollision, addDamage, addDoor, addFlicker, addHealth, addLamp, addLight, addMovement, addMuzzleFlash,
     addShadow, addSprite, brokenTexture, closedTexture, doorSide, doorTileX, doorTileY, doorTiles, emissive, isAdditive,
     isHiddenOutOfSight, isSight, lampBroken, lampSeed, litTexture, openTexture, setCone, setGlowColour, setHealth, setLightColour,
-    sinceBroken, texture, glow, fade,
+    sinceBroken, texture, glow, fade, opacity,
 } from './components';
 import {
     LAMP_COLOUR_COUNT, TEXTURE_BUNNY, TEXTURE_FLASH_GLOW, TEXTURE_LAMP_BROKEN, TEXTURE_LAMP_LIT, TEXTURE_PLAYER, TEXTURE_WALL_LIGHT_BROKEN,
@@ -136,6 +136,8 @@ export function spawnMuzzleFlash(holder: i32): i32 {
     setLightColour(flash, 1, 0.92, 0.78);
     setGlowColour(flash, 1, 0.6, 0.25);
     addMuzzleFlash(flash, FLASH_PEAK_BRIGHTNESS, GUN_LENGTH / 2);
+    setEnabled(flash, SPRITE, false);
+    unchecked(opacity[flash] = 0);
     return flash;
 }
 

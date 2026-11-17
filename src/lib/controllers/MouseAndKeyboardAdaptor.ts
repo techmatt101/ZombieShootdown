@@ -1,4 +1,4 @@
-import type { Camera } from '../Camera';
+import type { ViewCamera } from '../../engine/EngineCamera';
 import type { IInputController } from './IInputController';
 import { InputAction } from './InputAction';
 import type { InputState } from './InputState';
@@ -10,11 +10,11 @@ export class MouseAndKeyboardAdaptor implements IInputController {
     #mouseAndKeyboardController : MouseAndKeyboardController;
     #lastPos = new Vector(0, 0);
     #aimPoint = new Vector(0, 0);
-    #camera : Camera;
+    #camera : ViewCamera;
     #inputState! : InputState;
 
 
-    constructor(mouseAndKeyboardController : MouseAndKeyboardController, camera : Camera) {
+    constructor(mouseAndKeyboardController : MouseAndKeyboardController, camera : ViewCamera) {
         this.#mouseAndKeyboardController = mouseAndKeyboardController;
         this.#camera = camera;
     }
@@ -52,7 +52,7 @@ export class MouseAndKeyboardAdaptor implements IInputController {
         pointer.x += (clampedX - aimPoint.x) * camera.zoom;
         pointer.y += (clampedY - aimPoint.y) * camera.zoom;
 
-        const target = camera.target ?? camera.pos;
+        const target = camera.target;
         this.#inputState.directionCoordinates.set(clampedX - target.x, clampedY - target.y);
         this.#lastPos.copy(pointer);
     }

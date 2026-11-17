@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'assemblyscript-unittest-framework/assembly';
 import { TILE_SIZE } from '../world/constants';
 import { AI, facing, isOn, posX, posY, setEnabled } from '../entities/store';
-import { canSeePlayer, chaseSpeed, goalTime, hasWanderTarget, isSearching, moveSpeed, moveX, moveY } from '../entities/components';
+import { canSeePlayer, chaseSpeed, goalTime, hasWanderTarget, isSearching, moveSpeed, moveX } from '../entities/components';
 import { spawnPlayer, spawnZombie } from '../entities/factories';
 import { MAX_SEARCH_TIME, WANDER_SPEED, steerZombies, think, thinkInTurn } from './ai';
 import { freshLevel, openRoom } from '../testing/level';

@@ -36,9 +36,10 @@ The dark matters. You only see what your torch and the room lights reach. Zombie
 
 ## Features
 
-- **Endless procedural world**: rooms, corridors and doors are generated in 16×16 tile chunks from a seed. A web worker streams them in around you and unloads them far away, and they come back identical when you return.
+- **Endless procedural world**: rooms, corridors and doors are generated in 16×16 tile chunks from a seed. They stream in around you, a web worker paints them, and they come back identical when you return.
 - **Dynamic 2D lighting**: a cone-shaped torch, coloured lamps and wall lights, muzzle flashes, line-of-sight visibility polygons, soft shadows cast by bodies, normal-mapped sprites and a tone-mapped high-contrast composite.
 - **Fog of war**: map memory reveals what you've seen and keeps it dimly drawn.
+- **WebAssembly engine**: the whole simulation (world, entities, collision, AI, lighting, map memory) is AssemblyScript compiled to WebAssembly. It is data-oriented, allocates nothing per frame, and writes the GPU's buffers straight into its own memory.
 - **Hand-written WebGPU renderer**: instanced sprite batching, float light buffers, stencil shadow volumes, distance-scaled blur. No game engine and no runtime dependencies.
 
 ## Development
@@ -47,12 +48,13 @@ Requires Node 22.12+ and [pnpm](https://pnpm.io).
 
 ```sh
 pnpm install
-pnpm dev          # dev server with hot reload
-pnpm build        # typecheck + production build to dist/
+pnpm dev          # build the wasm, then the dev server with hot reload
+pnpm build        # build the wasm, typecheck, production build to dist/
+pnpm build:wasm   # compile assembly/ to src/engine/wasm and src/world/wasm
 pnpm preview      # serve the production build
-pnpm test         # vitest unit tests
-pnpm lint         # oxlint
-pnpm check        # typecheck + lint + tests (run before committing)
+pnpm test         # engine tests (AssemblyScript) then shell tests (vitest)
+pnpm lint         # oxlint over src/ and assembly/
+pnpm check        # typecheck + lint + all tests (run before committing)
 ```
 
 Dev URL options:
@@ -64,15 +66,17 @@ In dev builds the debug view starts on. It shows a perf overlay (fps, frame timi
 
 ### Project layout
 
-| Path               | What's there                                                                  |
-|--------------------|-------------------------------------------------------------------------------|
-| `src/world/`       | Chunk generation, streaming worker, tile map, raycasting                      |
-| `src/core/`        | Entity/component engine: components, systems, factories, behaviours           |
-| `src/core/render/` | WebGPU renderer, sprite batch, shaders (`gpu/shaders/*.wgsl`)                  |
-| `src/lighting/`    | Visibility polygons, light field caching, map memory                          |
-| `src/client/`      | Game modes, HUD, menus, perf overlay                                          |
-| `src/testing/`     | Shared test fixtures (ASCII tile worlds, fake GPU, recording canvas)          |
-| `public/assets/`   | Images (with `_n` normal maps and `_e` emissive maps), audio, fonts           |
+| Path | What's there |
+|------|--------------|
+| `assembly/`                | The engine, in AssemblyScript: world, entities, systems, lighting, game modes, frame output, with `*.test.ts` beside each module |
+| `assembly/engine.ts`       | The engine's WebAssembly exports: start, step, input, HUD state, events and frame buffers                 |
+| `assembly/worldgen.ts`     | The chunk generator's WebAssembly exports, used by the worker that paints chunk bitmaps                   |
+| `src/engine/`              | Loads the engine, its texture registry, chunk bitmaps and the camera view the shell reads                 |
+| `src/core/render/`         | WebGPU renderer and shaders (`gpu/shaders/*.wgsl`), painting the engine's frame buffers                   |
+| `src/client/`              | Game shell, HUD, menus, debug view, perf overlay                                                          |
+| `src/world/`, `src/workers/` | Chunk bitmap painting in a worker                                                                       |
+| `src/testing/`             | Shared shell test fixtures (fake GPU, fake frames, recording canvas, fixed camera)                        |
+| `public/assets/` | Images (with `_n` normal maps and `_e` emissive maps), audio, fonts |
 
 [`CLAUDE.md`](CLAUDE.md) covers the architecture and the performance and code-style rules in depth.
 
@@ -80,4 +84,4 @@ In dev builds the debug view starts on. It shows a perf overlay (fps, frame timi
 
 Every push to `master` runs `pnpm check`, builds the game and deploys it to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
 
-Built with [TypeScript](https://www.typescriptlang.org), [Vite](https://vite.dev), [Vitest](https://vitest.dev) and [oxlint](https://oxc.rs).
+Built with [AssemblyScript](https://www.assemblyscript.org), [TypeScript](https://www.typescriptlang.org), [Vite](https://vite.dev), [Vitest](https://vitest.dev), [assemblyscript-unittest-framework](https://github.com/wasm-ecosystem/assemblyscript-unittest-framework) and [oxlint](https://oxc.rs).

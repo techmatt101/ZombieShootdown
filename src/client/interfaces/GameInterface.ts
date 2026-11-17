@@ -1,18 +1,20 @@
 import type { Game } from '../Game';
 import type { IUI } from './IUI';
-import type { Entity } from '../../core/Entity';
+import { GameMode, NearbyDoor } from '../../engine/Engine';
 import { InputAction } from '../../lib/controllers/InputAction';
 import { byId } from '../../lib/dom';
-import { boxesOverlap } from '../../lib/geometry/overlap';
 
 const ZOOM_SPEED = 0.1;
+const NOTHING_SELECTED = -1;
+const ENTITY_KINDS = ['None', 'Player', 'Torch', 'Gun', 'Bullet', 'Muzzle Flash', 'Zombie', 'Dead Zombie', 'Lamp', 'Wall Light', 'Door', 'Bunny'];
 
 export class GameInterface implements IUI {
     #game : Game;
     #paused = false;
     #lastHealth = 0;
     #overlayElement : HTMLElement;
-    #selectedEntity : Entity | null = null;
+    #selectedEntity = NOTHING_SELECTED;
+    #clickedAt = { x: 0, y: 0 };
 
 
     constructor(game : Game) {
@@ -37,19 +39,11 @@ export class GameInterface implements IUI {
         }, { signal: game.signal });
 
         this.#game.canvas.element.addEventListener('mousedown', (e : MouseEvent) => {
-            const pointer = this.#game.pointer;
-            if (e.ctrlKey && pointer !== undefined) {
-                const entities = this.#game.level.getEntities();
-                this.#selectedEntity = null;
-                for (let i = entities.length - 1; i >= 0; i--) {
-                    if (boxesOverlap(entities[i].geometry, pointer.geometry)) {
-                        this.#selectedEntity = entities[i];
-                        break;
-                    }
-                }
-                if (this.#selectedEntity !== null) {
-                    console.log(this.#selectedEntity);
-                }
+            if (!e.ctrlKey) return;
+            const world = this.#game.camera.screenToWorld({ x: e.offsetX, y: e.offsetY }, this.#clickedAt);
+            this.#selectedEntity = this.#game.engine.exports.entityAt(world.x, world.y);
+            if (this.#selectedEntity !== NOTHING_SELECTED) {
+                console.log(`Selected ${this.#describeSelected()}`);
             }
         }, { signal: game.signal });
     }
@@ -80,7 +74,8 @@ export class GameInterface implements IUI {
         const lineHeight = 25, margin = 20;
         let line = 1;
 
-        const health = this.#game.player.getComponent('health').value;
+        const engine = this.#game.engine;
+        const health = engine.playerHealth;
         if (this.#lastHealth !== health) {
             ctx.fillStyle = '#f00';
             this.#lastHealth = health;
@@ -89,14 +84,14 @@ export class GameInterface implements IUI {
 
         ctx.fillStyle = '#fff';
 
-        ctx.fillText(`Score: ${this.#game.logic.score}`, margin, this.#game.canvas.height - lineHeight * line++);
-        if (this.#game.logic.wave !== undefined) {
-            ctx.fillText(`Wave: ${this.#game.logic.wave}`, margin, this.#game.canvas.height - lineHeight * line++);
+        ctx.fillText(`Score: ${engine.score}`, margin, this.#game.canvas.height - lineHeight * line++);
+        if (this.#game.mode === GameMode.WAVES) {
+            ctx.fillText(`Wave: ${engine.wave}`, margin, this.#game.canvas.height - lineHeight * line++);
         }
 
-        const nearbyDoor = this.#game.player.getComponent('interactor').target?.components.door;
-        if (nearbyDoor !== undefined) {
-            const doorAction = nearbyDoor.isOpen ? 'close' : 'open';
+        const nearbyDoor = engine.nearbyDoor;
+        if (nearbyDoor !== NearbyDoor.NONE) {
+            const doorAction = nearbyDoor === NearbyDoor.OPEN ? 'close' : 'open';
             ctx.textAlign = 'center';
             ctx.fillText(`E: ${doorAction} door`, this.#game.canvas.width / 2, this.#game.canvas.height - lineHeight);
             ctx.textAlign = 'start';
@@ -104,35 +99,14 @@ export class GameInterface implements IUI {
     }
 
     drawDebug(ctx : CanvasRenderingContext2D) {
-        const selected = this.#selectedEntity;
-        if (selected !== null) {
-            ctx.fillStyle = '#fff';
-            ctx.font = '10pt visitor';
-            ctx.fillText(`ID: ${selected.id} Type: ${selected.type} Instance: ${selected.constructor.name}`, 5, 10);
-            let space = 5;
-            const spaceGap = 5;
-            let line = 20;
-            const lineGap = 10;
-            loop(selected);
-            function loop(obj : object) {
-                const keys = Object.keys(obj);
-                for (let i = 0; i < keys.length; i++) {
-                    const key = keys[i];
-                    const value : unknown = (obj as Record<string, unknown>)[key];
-                    if (key[0] !== '_' && typeof value !== 'function' && !(value instanceof Image)) {
-                        if (typeof value === 'object' && value !== null) {
-                            ctx.fillText(`${key}:`, space, line);
-                            line += lineGap;
-                            space += spaceGap;
-                            loop(value);
-                            space -= spaceGap;
-                        } else {
-                            ctx.fillText(`${key}: ${value}`, space, line);
-                            line += lineGap;
-                        }
-                    }
-                }
-            }
-        }
+        if (this.#selectedEntity === NOTHING_SELECTED) return;
+        ctx.fillStyle = '#fff';
+        ctx.font = '10pt visitor';
+        ctx.fillText(this.#describeSelected(), 5, 10);
+    }
+
+    #describeSelected() {
+        const kind = this.#game.engine.exports.entityKind(this.#selectedEntity);
+        return `ID: ${this.#selectedEntity} Type: ${ENTITY_KINDS[kind] ?? kind}`;
     }
 }

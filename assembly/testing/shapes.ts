@@ -6,7 +6,7 @@ export function isInsidePolygon(points: StaticArray<f32>, floats: i32, x: f64, y
     let inside = false;
     for (let i = 0, j = floats - 2; i < floats; j = i, i += 2) {
         const yi = <f64>points[i + 1], yj = <f64>points[j + 1], xi = <f64>points[i], xj = <f64>points[j];
-        const crosses = (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi;
+        const crosses = (yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi;
         if (crosses) inside = !inside;
     }
     return inside;

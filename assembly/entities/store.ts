@@ -14,7 +14,7 @@ export const KIND_WALL_LIGHT: u8 = 9;
 export const KIND_DOOR: u8 = 10;
 export const KIND_BUNNY: u8 = 11;
 
-export const MOVEMENT: u32 = 1 << 0;
+export const MOVEMENT: u32 = 1;
 export const COLLISION: u32 = 1 << 1;
 export const HEALTH: u32 = 1 << 2;
 export const DAMAGE: u32 = 1 << 3;

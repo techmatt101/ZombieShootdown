@@ -18,11 +18,9 @@
     "build:wasm": "asc assembly/worldgen.ts --config asconfig.json --target release --runtime stub --outFile src/world/wasm/generateChunk.wasm && asc assembly/engine.ts --config asconfig.json --target release --runtime incremental --outFile src/engine/wasm/engine.wasm",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src",
-    "test": "pnpm build:wasm && pnpm build:wasm:test && as-test && vitest run",
-    "build:wasm:test": "asc assembly/testing/equivalence.ts --config asconfig.json --target release --runtime incremental --outFile src/testing/wasm/equivalence.wasm",
-    "bench": "pnpm build:wasm && VITE_BENCH=1 vitest run src/world/worldgenBenchmark.test.ts --silent=false",
-    "check": "pnpm build:wasm && pnpm build:wasm:test && tsc --noEmit && oxlint src && as-test && vitest run"
+    "lint": "oxlint src assembly",
+    "test": "pnpm build:wasm && as-test && vitest run",
+    "check": "pnpm build:wasm && tsc --noEmit && oxlint src assembly && as-test && vitest run"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

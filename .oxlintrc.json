@@ -1,10 +1,22 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "oxc", "unicorn"],
-  "env": { "browser": true, "worker": true, "es2024": true },
+  "plugins": [
+    "typescript",
+    "oxc",
+    "unicorn"
+  ],
+  "env": {
+    "browser": true,
+    "worker": true,
+    "es2024": true
+  },
   "rules": {
-    "no-unused-vars": ["warn", { "args": "none" }],
-
+    "no-unused-vars": [
+      "warn",
+      {
+        "args": "none"
+      }
+    ],
     "no-var": "error",
     "prefer-const": "error",
     "eqeqeq": "error",
@@ -20,5 +32,16 @@
     "typescript/consistent-type-assertions": "error",
     "typescript/no-extraneous-class": "error",
     "typescript/consistent-type-imports": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "assembly/**/*.ts"
+      ],
+      "rules": {
+        "typescript/consistent-type-assertions": "off",
+        "typescript/consistent-type-imports": "off"
+      }
+    }
+  ]
 }

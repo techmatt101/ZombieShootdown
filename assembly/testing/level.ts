@@ -18,7 +18,7 @@ export function tileCentre(tile: f64): f64 {
 export function openRoom(size: i32): string[] {
     const rows: string[] = [];
     rows.push('#'.repeat(size));
-    for (let i = 1; i < size - 1; i++) rows.push('#' + '.'.repeat(size - 2) + '#');
+    for (let i = 1; i < size - 1; i++) rows.push(`#${'.'.repeat(size - 2)}#`);
     rows.push('#'.repeat(size));
     return rows;
 }

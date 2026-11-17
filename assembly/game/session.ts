@@ -5,7 +5,7 @@ import { clearPath } from '../entities/components';
 import { spawnGun, spawnMuzzleFlash, spawnPlayer, spawnTorch } from '../entities/factories';
 import { animateEntities } from '../render/animations';
 import { moveEntities } from '../systems/movement';
-import { collide } from '../systems/collision';
+import { collide, setWorldCollisions } from '../systems/collision';
 import { coolDownDamage } from '../systems/damage';
 import { fadeMuzzleFlash, flickerLights, gatherLights, refreshLitAreas } from '../systems/lights';
 import { steerZombies, thinkInTurn } from '../systems/ai';
@@ -30,6 +30,7 @@ export function spawnPlayerRig(x: f64, y: f64): void {
 
 export function startSession(seed: i32, mode: i32, screenCentreX: f64, screenCentreY: f64): void {
     resetEverything(mode, seed, screenCentreX, screenCentreY);
+    setWorldCollisions(mode !== MODE_BUNNIES);
     if (mode === MODE_BUNNIES) return;
 
     spawnPlayerRig(0, 0);

@@ -16,7 +16,7 @@ function playerInRoom(): void {
 function bulletCount(): i32 {
     let count = 0;
     for (let id = 0; id < entityBound(); id++) {
-        if (alive[id] && kind[id] == KIND_BULLET) count++;
+        if (alive[id] && kind[id] === KIND_BULLET) count++;
     }
     return count;
 }

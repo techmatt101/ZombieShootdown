@@ -2,10 +2,10 @@ import { describe, expect, test } from 'assemblyscript-unittest-framework/assemb
 import { TILE_SIZE } from '../world/constants';
 import { KIND_ZOMBIE, alive, createEntity, facing, flushRemovals, posX, posY } from '../entities/store';
 import {
-    LAYER_ENEMY, LAYER_PLAYER, LAYER_PROJECTILE, LAYER_PROP, SHAPE_BOX, SHAPE_CIRCLE, addCollision, addMovement, health, moveX, moveY, touching,
+    LAYER_ENEMY, LAYER_PLAYER, LAYER_PROP, SHAPE_BOX, SHAPE_CIRCLE, addCollision, addMovement, health, moveX, moveY, touching,
 } from '../entities/components';
 import { spawnBullet, spawnZombie } from '../entities/factories';
-import { collide, pairsTested } from './collision';
+import { collide, pairsTested, setWorldCollisions } from './collision';
 import { moveEntity } from './movement';
 import { freshLevel, openRoom, tileCentre } from '../testing/level';
 import { game } from '../game/state';
@@ -151,5 +151,17 @@ describe('collision', () => {
         collide();
         collide();
         expect(health[zombie]).equal(70);
+    });
+});
+
+describe('collision without a world', () => {
+    test('lets bodies jostle freely when there are no tiles to bump into, as in the bunny benchmark', () => {
+        freshLevel([]);
+        setWorldCollisions(false);
+        const a = circle(0, 0, 20, true), b = circle(10, 0, 20, true);
+        collide();
+        setWorldCollisions(true);
+        expect(posX[a]).closeTo(-15, 1e-9);
+        expect(posX[b]).closeTo(25, 1e-9);
     });
 });

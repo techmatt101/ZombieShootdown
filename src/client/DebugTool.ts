@@ -1,19 +1,21 @@
-import type { Game } from './Game';
-import type { Entity } from '../core/Entity';
+import type { Engine } from '../engine/Engine';
 
 export class DebugTool {
-    #game : Game;
+    #engine : Engine;
 
-    constructor(game : Game) {
-        this.#game = game;
+    constructor(engine : Engine) {
+        this.#engine = engine;
     }
 
-    noClip() {
-        this.#game.player.getComponent('collision').active = false;
+    noClip(isOn = true) {
+        this.#engine.exports.setNoClip(isOn ? 1 : 0);
     }
 
-    takeControl(entity : Entity) {
-        this.#game.player.getComponent('controller').setEntity(entity);
-        entity.getComponent('ai').active = false;
+    entityAt(x : number, y : number) {
+        return this.#engine.exports.entityAt(x, y);
+    }
+
+    takeControl(entity : number) {
+        this.#engine.exports.takeControl(entity);
     }
 }

@@ -21,7 +21,7 @@ describe('streaming', () => {
         expect(count).equal(16);
         expect(loadCx[0]).equal(0);
         expect(loadCy[0]).equal(0);
-        expect(loadCx[count - 1] == -1 || loadCx[count - 1] == 2).equal(true);
+        expect(loadCx[count - 1] === -1 || loadCx[count - 1] === 2).equal(true);
     });
 
     test('asks only for chunks that are not loaded yet', () => {

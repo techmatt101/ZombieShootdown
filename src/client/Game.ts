@@ -1,23 +1,11 @@
 import { ui } from '../app';
-import { GameLogicEvent, type IGameLogic } from './logic/IGameLogic';
 import { Config } from '../config';
-import type { Entity } from '../core/Entity';
-import { TopDownLevel } from '../core/level/TopDownLevel';
+import { EngineEvent, EngineInput, GameMode, type Engine } from '../engine/Engine';
+import { EngineCamera } from '../engine/EngineCamera';
+import { ChunkBitmaps } from '../engine/ChunkBitmaps';
+import { TextureRegistry, loadGameTextures } from '../engine/TextureRegistry';
 import { createGpuContext } from '../core/render/gpu/GpuContext';
 import { GpuRenderer } from '../core/render/GpuRenderer';
-import { Systems } from '../core/Systems';
-import { DoorSpawner } from '../core/level/DoorSpawner';
-import { LampSpawner } from '../core/level/LampSpawner';
-import { WallLightSpawner } from '../core/level/WallLightSpawner';
-import { CollisionSystem } from '../core/systems/CollisionSystem';
-import { InteractionSystem } from '../core/systems/InteractionSystem';
-import { LightingSystem } from '../core/systems/LightingSystem';
-import { LightField } from '../lighting/LightField';
-import { MapMemory } from '../lighting/MapMemory';
-import { DebugSystem } from '../core/systems/DebugSystem';
-import { LogicSystem } from '../core/systems/LogicSystem';
-import { RenderSystem } from '../core/systems/RenderSystem';
-import { Camera } from '../lib/Camera';
 import { Canvas, HudCanvas } from '../lib/Canvas';
 import { ActionToggle } from '../lib/controllers/ActionToggle';
 import { GamepadAdaptor } from '../lib/controllers/GamepadAdaptor';
@@ -31,106 +19,71 @@ import { Sound, SoundController } from '../lib/controllers/SoundController';
 import { GameLoop } from '../lib/GameLoop';
 import { byId } from '../lib/dom';
 import { PerfStats } from '../lib/PerfStats';
+import { loadImage, loadSound, whenAssetsLoaded } from '../lib/assets';
+import { TaskCollection } from '../lib/TaskCollection';
+import { tileAtlasOf } from '../world/tileAtlas';
 import { Crosshair } from './Crosshair';
 import { PerfOverlay } from './PerfOverlay';
-import { loadImage, loadSound, whenAssetsLoaded } from '../lib/assets';
-import { CHUNK_SIZE } from '../world/constants';
-import { ChunkStreamer } from '../world/ChunkStreamer';
-import { tileAtlasOf } from '../world/tileAtlas';
-import { TileMap } from '../world/TileMap';
-import { WorldLayer } from '../world/WorldLayer';
-import { TaskCollection } from '../lib/TaskCollection';
+import { paintEngineDebug } from './DebugView';
 
-export abstract class Game {
+const EVENT_TYPE = 0;
+const EVENT_A = 1;
+const EVENT_B = 2;
+const EVENT_C = 3;
+
+export class Game {
+    readonly engine : Engine;
+    readonly mode : GameMode;
     loop : GameLoop;
     canvas : Canvas;
     hud : HudCanvas;
     input : InputHandler;
     inputState : InputState;
     sound : SoundController;
-    lighting? : LightField;
     renderer : GpuRenderer;
-    systems : Systems<Entity>;
-    debugSystem : DebugSystem;
+    camera : EngineCamera;
+    textures = new TextureRegistry();
+    chunkBitmaps : ChunkBitmaps;
     debugView : ActionToggle;
-
-    chunks : ChunkStreamer;
-    tileMap : TileMap;
-    camera : Camera;
-    level : TopDownLevel;
-    collisionSystem : CollisionSystem;
-    abstract logic : IGameLogic;
-
-    player! : Entity;
-    pointer? : Entity;
-
     levelSetupTasks : TaskCollection;
     perf = new PerfStats();
+    #seed : number;
     #lifetime = new AbortController();
     #perfOverlay = new PerfOverlay(this.perf);
     #crosshair : Crosshair;
+    #pointer = { x: 0, y: 0 };
 
-
-    constructor(seed : number) {
+    constructor(engine : Engine, seed : number, mode : GameMode) {
+        this.engine = engine;
+        this.mode = mode;
+        this.#seed = seed;
         this.loop = new GameLoop((dt) => this.update(dt));
 
         this.canvas = new Canvas(byId<HTMLCanvasElement>('game'));
         this.hud = new HudCanvas(byId<HTMLCanvasElement>('hud'));
-
-        this.chunks = new ChunkStreamer(seed, Config.wasmWorldgen);
-        this.tileMap = new TileMap(this.chunks);
-        this.camera = new Camera(this.canvas.center);
+        this.camera = new EngineCamera(engine);
         this.#crosshair = new Crosshair(this.camera);
+        this.renderer = new GpuRenderer();
+        this.chunkBitmaps = new ChunkBitmaps(engine, this.textures, this.renderer, seed);
 
         this.sound = new SoundController(Config.sound);
         this.input = new InputHandler(this.signal);
         this.inputState = this.input.getState();
 
         const mouseAndKeyboardController = new MouseAndKeyboardController(this.canvas.element, this.signal);
-        const mouseAndKeyboardControllerAdaptor = new MouseAndKeyboardAdaptor(mouseAndKeyboardController, this.camera);
         const gamepadController = new GamepadController();
-        const gamepadControllerAdaptor = new GamepadAdaptor(gamepadController, this.camera);
-
-        this.input.loadController(gamepadControllerAdaptor);
-        this.input.loadController(mouseAndKeyboardControllerAdaptor);
-
-        this.renderer = new GpuRenderer(this.camera);
-        this.renderer.setBackground(new WorldLayer(this.chunks, this.camera, this.renderer));
-        if (Config.lighting) {
-            this.lighting = new LightField(this.tileMap, new MapMemory(this.chunks));
-            this.renderer.setLighting(this.lighting);
-        }
-
-        this.systems = new Systems<Entity>();
-        this.systems.schedule(new LogicSystem());
-        if (this.lighting !== undefined) {
-            this.systems.schedule(new LightingSystem(this.lighting, this.camera));
-        }
-        this.collisionSystem = new CollisionSystem(this.tileMap);
-        this.systems.schedule(this.collisionSystem);
-        this.systems.schedule(new InteractionSystem());
-        this.systems.schedule(new RenderSystem(this.renderer));
+        this.input.loadController(new GamepadAdaptor(gamepadController, this.camera));
+        this.input.loadController(new MouseAndKeyboardAdaptor(mouseAndKeyboardController, this.camera));
         this.debugView = new ActionToggle(this.inputState, InputAction.TOGGLE_DEBUG, Config.debug);
-        this.debugSystem = new DebugSystem(this.camera);
-        this.systems.schedule(this.debugSystem);
-        if (this.lighting !== undefined) {
-            this.debugSystem.addOverlay(this.lighting);
-        }
-        this.level = new TopDownLevel(this.chunks, this.tileMap, this.camera, this.systems);
-        const doorSpawner = new DoorSpawner(this.level);
-        new LampSpawner(this.level);
-        new WallLightSpawner(this.level);
 
         this.levelSetupTasks = new TaskCollection('Level Setup')
             .add('Renderer', async () => {
-                await this.renderer.init(await createGpuContext(this.canvas.element));
+                await this.renderer.init(await createGpuContext(this.canvas.element), engine.exports.memorySize());
             })
             .add('Controllers', () => {
                 this.input.load();
-
                 gamepadController.loadKeyMappings(Config.gamepadKeyMappings);
                 mouseAndKeyboardController.loadKeyMappings(Config.keyMappings);
-
                 void loadSound('horror-ambient').then((audio) => {
                     audio.loop = true;
                     this.sound.load(Sound.AMBIENT, audio);
@@ -139,80 +92,103 @@ export abstract class Game {
             })
             .add('World', async () => {
                 const [tileColours, tileNormals] = await Promise.all([loadImage('tiles'), loadImage('tiles_n')]);
-                const tileAtlas = tileAtlasOf(tileColours, tileNormals);
-                doorSpawner.useAtlas(tileAtlas);
-                await this.chunks.start(tileAtlas);
-                const spawnChunkCentre = { x: CHUNK_SIZE / 2, y: CHUNK_SIZE / 2 };
-                await this.chunks.whenLoadedAround(spawnChunkCentre, this.camera.screenCentre.x, this.camera.screenCentre.y);
+                const atlas = tileAtlasOf(tileColours, tileNormals);
+                await loadGameTextures(this.textures, engine, atlas);
+                await this.chunkBitmaps.start(atlas);
+                engine.start(this.#seed, mode, this.canvas.center.x, this.canvas.center.y);
+                this.camera.refresh();
+                this.#handleEvents();
+                await this.chunkBitmaps.whenIdle();
             });
-    }
-
-    update(dt : number) {
-        this.perf.frame();
-
-        this.perf.begin('update');
-        this.#streamWorld();
-        this.input.update(dt);
-        this.debugView.update();
-        this.systems.update(dt);
-        this.camera.update(dt);
-        ui.update(dt);
-        this.perf.end('update');
-
-        this.perf.begin('lighting');
-        this.lighting?.update(dt);
-        this.perf.end('lighting');
-
-        this.perf.begin('render');
-        this.renderer.paint();
-        this.perf.end('render');
-
-        const ctx = this.hud.context;
-        this.hud.beginFrame();
-        const isDebugViewOn = this.debugView.isOn;
-        if (isDebugViewOn) {
-            this.debugSystem.paint(ctx);
-            this.camera.drawDebug(ctx);
-            ui.drawDebug(ctx);
-        }
-
-        ui.paint(ctx);
-        this.#crosshair.paint(ctx, this.pointer);
-
-        if (isDebugViewOn) {
-            this.perf.count('entities', this.#countActiveEntities());
-            this.perf.count('chunks', this.chunks.loadedCount);
-            this.perf.count('chunks pending', this.chunks.pendingCount);
-            this.perf.count('collision pairs', this.collisionSystem.pairsTested);
-            this.perf.count('draw calls', this.renderer.drawCalls);
-            this.perf.count('light points', this.lighting?.pointCount ?? 0);
-            this.#perfOverlay.paint(ctx);
-        }
-    }
-
-    #countActiveEntities() {
-        const entities = this.level.getEntities();
-        let activeCount = 0;
-        for (let i = 0; i < entities.length; i++) {
-            if (entities[i].active) {
-                activeCount++;
-            }
-        }
-        return activeCount;
-    }
-
-    #streamWorld() {
-        const focus = this.camera.target ?? this.camera.pos;
-        this.chunks.update(focus, this.camera.halfView.x, this.camera.halfView.y);
     }
 
     get signal() {
         return this.#lifetime.signal;
     }
 
+    update(dt : number) {
+        this.perf.frame();
+
+        this.perf.begin('update');
+        this.input.update(dt);
+        this.#sendInput();
+        this.debugView.update();
+        this.engine.step(dt);
+        this.camera.refresh();
+        this.#handleEvents();
+        ui.update(dt);
+        this.perf.end('update');
+
+        this.perf.begin('render');
+        this.renderer.paint(this.engine.readFrame(), this.textures, true);
+        this.perf.end('render');
+
+        const ctx = this.hud.context;
+        this.hud.beginFrame();
+        const isDebugViewOn = this.debugView.isOn;
+        if (isDebugViewOn) {
+            paintEngineDebug(ctx, this.engine, this.camera);
+            ui.drawDebug(ctx);
+        }
+
+        ui.paint(ctx);
+        this.#paintCrosshair(ctx);
+
+        if (isDebugViewOn) {
+            const exports = this.engine.exports;
+            this.perf.count('entities', exports.entityCount());
+            this.perf.count('chunks', exports.chunkCount());
+            this.perf.count('chunks pending', this.chunkBitmaps.pendingCount);
+            this.perf.count('collision pairs', exports.collisionPairs());
+            this.perf.count('draw calls', this.renderer.drawCalls);
+            this.perf.count('light points', exports.lightPoints());
+            this.#perfOverlay.paint(ctx);
+        }
+    }
+
+    #sendInput() {
+        const engine = this.engine, input = this.inputState;
+        engine.setInput(EngineInput.MOVE_X, input.movementCoordinates.x);
+        engine.setInput(EngineInput.MOVE_Y, input.movementCoordinates.y);
+        engine.setInput(EngineInput.AIM_X, input.directionCoordinates.x);
+        engine.setInput(EngineInput.AIM_Y, input.directionCoordinates.y);
+        engine.setInput(EngineInput.FIRE, input.isKeyDown(InputAction.ACTION_1) ? 1 : 0);
+        engine.setInput(EngineInput.INTERACT, input.isKeyDown(InputAction.INTERACT) ? 1 : 0);
+    }
+
+    #paintCrosshair(ctx : CanvasRenderingContext2D) {
+        const exports = this.engine.exports;
+        if (exports.pointerShown() === 0) return;
+        this.#pointer.x = exports.pointerWorldX();
+        this.#pointer.y = exports.pointerWorldY();
+        this.#crosshair.paint(ctx, this.#pointer);
+    }
+
+    #handleEvents() {
+        const engine = this.engine;
+        const count = engine.eventCount;
+        let isOver = false;
+        for (let i = 0; i < count; i++) {
+            const type : EngineEvent = engine.eventField(i, EVENT_TYPE);
+            const a = engine.eventField(i, EVENT_A), b = engine.eventField(i, EVENT_B), c = engine.eventField(i, EVENT_C);
+            if (type === EngineEvent.CHUNK_LOADED) {
+                this.chunkBitmaps.request(a, b, c);
+            } else if (type === EngineEvent.CHUNK_UNLOADED) {
+                this.chunkBitmaps.release(a);
+            } else if (type === EngineEvent.WAVE_STARTED) {
+                console.log(`WAVE ${a} HAS BEGUN! SPAWNED ${b} ZOMBIES`);
+            } else if (type === EngineEvent.GAME_OVER) {
+                isOver = true;
+            }
+        }
+        engine.clearEvents();
+        if (isOver) {
+            this.end();
+        }
+    }
+
     onLoaded() {
         ui.loaded(this);
-        this.logic.on(GameLogicEvent.OVER, () => this.end());
         this.loop.start();
     }
 
@@ -221,14 +197,14 @@ export abstract class Game {
         this.#lifetime.abort();
         this.sound.pauseAll();
         document.exitPointerLock?.();
-        ui.gameOver({ score: this.logic.score, wave: this.logic.wave });
+        ui.gameOver({ score: this.engine.score, wave: this.mode === GameMode.WAVES ? this.engine.wave : undefined });
     }
 
     dispose() {
         this.loop.pause();
         this.#lifetime.abort();
         this.sound.stopAll();
-        this.chunks.stop();
+        this.chunkBitmaps.stop();
         this.renderer.dispose();
     }
 

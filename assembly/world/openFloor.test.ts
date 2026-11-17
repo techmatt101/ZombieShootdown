@@ -9,7 +9,7 @@ const CENTRE: f64 = CHUNK_SIZE / 2;
 
 function isAmongFound(x: f64, y: f64, count: i32): bool {
     for (let i = 0; i < count; i++) {
-        if (foundX[i] == x && foundY[i] == y) return true;
+        if (foundX[i] === x && foundY[i] === y) return true;
     }
     return false;
 }

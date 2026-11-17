@@ -18,10 +18,10 @@ function bruteForceDistance(ox: f64, oy: f64, dx: f64, dy: f64): f64 {
         for (let tx = minTileX; tx <= maxTileX; tx++) {
             if (!isSolidTile(tx, ty)) continue;
             const left = <f64>tx * TILE_SIZE, right = left + TILE_SIZE, top = <f64>ty * TILE_SIZE, bottom = top + TILE_SIZE;
-            const entryX = dx == 0 ? -Infinity : Math.min((left - ox) / dx, (right - ox) / dx);
-            const exitX = dx == 0 ? (ox >= left && ox <= right ? Infinity : -Infinity) : Math.max((left - ox) / dx, (right - ox) / dx);
-            const entryY = dy == 0 ? -Infinity : Math.min((top - oy) / dy, (bottom - oy) / dy);
-            const exitY = dy == 0 ? (oy >= top && oy <= bottom ? Infinity : -Infinity) : Math.max((top - oy) / dy, (bottom - oy) / dy);
+            const entryX = dx === 0 ? -Infinity : Math.min((left - ox) / dx, (right - ox) / dx);
+            const exitX = dx === 0 ? (ox >= left && ox <= right ? Infinity : -Infinity) : Math.max((left - ox) / dx, (right - ox) / dx);
+            const entryY = dy === 0 ? -Infinity : Math.min((top - oy) / dy, (bottom - oy) / dy);
+            const exitY = dy === 0 ? (oy >= top && oy <= bottom ? Infinity : -Infinity) : Math.max((top - oy) / dy, (bottom - oy) / dy);
             const entry = Math.max(Math.max(entryX, entryY), 0);
             const exit = Math.min(exitX, exitY);
             if (entry <= exit && entry < nearest) nearest = entry;

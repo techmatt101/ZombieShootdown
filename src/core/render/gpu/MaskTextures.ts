@@ -13,7 +13,7 @@ export class MaskTextures {
     #layout : GPUBindGroupLayout;
     #sampler : GPUSampler;
     #size : number;
-    #entries = new Map<Uint8Array, MaskEntry>();
+    #entries = new Map<number, MaskEntry>();
     #frame = 0;
 
     constructor(device : GPUDevice, layout : GPUBindGroupLayout, sampler : GPUSampler, size : number) {
@@ -23,10 +23,10 @@ export class MaskTextures {
         this.#size = size;
     }
 
-    bindGroupFor(mask : Uint8Array, version : number) : GPUBindGroup {
-        const entry = this.#entries.get(mask) ?? this.#create(mask);
+    bindGroupFor(id : number, version : number, memory : Uint8Array, maskOffset : number) : GPUBindGroup {
+        const entry = this.#entries.get(id) ?? this.#create(id);
         if (entry.version !== version) {
-            this.#device.queue.writeTexture({ texture: entry.texture }, mask, { bytesPerRow: this.#size }, [this.#size, this.#size]);
+            this.#device.queue.writeTexture({ texture: entry.texture }, memory, { offset: maskOffset, bytesPerRow: this.#size }, [this.#size, this.#size]);
             entry.version = version;
         }
         entry.lastUsedFrame = this.#frame;
@@ -36,10 +36,10 @@ export class MaskTextures {
     endFrame() {
         this.#frame++;
         if (this.#frame % EVICTION_INTERVAL_FRAMES !== 0) return;
-        for (const [mask, entry] of this.#entries) {
+        for (const [id, entry] of this.#entries) {
             if (this.#frame - entry.lastUsedFrame > EVICT_AFTER_UNUSED_FRAMES) {
                 entry.texture.destroy();
-                this.#entries.delete(mask);
+                this.#entries.delete(id);
             }
         }
     }
@@ -51,7 +51,7 @@ export class MaskTextures {
         this.#entries.clear();
     }
 
-    #create(mask : Uint8Array) {
+    #create(id : number) {
         const texture = this.#device.createTexture({
             label: 'map memory',
             size: [this.#size, this.#size],
@@ -66,7 +66,7 @@ export class MaskTextures {
             ],
         });
         const entry = { texture, bindGroup, version: -1, lastUsedFrame: this.#frame };
-        this.#entries.set(mask, entry);
+        this.#entries.set(id, entry);
         return entry;
     }
 }

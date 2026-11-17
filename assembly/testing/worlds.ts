@@ -5,9 +5,9 @@ import { loadGeneratedChunk } from '../world/streaming';
 let rowsInUse: string[] = [];
 
 function tileOfSymbol(symbol: string): u8 {
-    if (symbol == '#') return WALL;
-    if (symbol == '.') return FLOOR;
-    if (symbol == 'D') return DOOR;
+    if (symbol === '#') return WALL;
+    if (symbol === '.') return FLOOR;
+    if (symbol === 'D') return DOOR;
     return ROCK;
 }
 
@@ -15,7 +15,7 @@ function isFloorInRows(tileX: i32, tileY: i32): bool {
     if (tileY < 0 || tileY >= rowsInUse.length) return false;
     const row = rowsInUse[tileY];
     if (tileX < 0 || tileX >= row.length) return false;
-    return row.charAt(tileX) == '.';
+    return row.charAt(tileX) === '.';
 }
 
 function isSurroundedByFloorInRows(tileX: i32, tileY: i32): bool {
@@ -33,8 +33,8 @@ function isCornerInRows(vx: i32, vy: i32): bool {
     const bottomLeft = isFloorInRows(vx - 1, vy);
     const bottomRight = isFloorInRows(vx, vy);
     const floorCount = <i32>topLeft + <i32>topRight + <i32>bottomLeft + <i32>bottomRight;
-    const isDiagonalPair = floorCount == 2 && topLeft == bottomRight;
-    return floorCount == 1 || floorCount == 3 || isDiagonalPair;
+    const isDiagonalPair = floorCount === 2 && topLeft === bottomRight;
+    return floorCount === 1 || floorCount === 3 || isDiagonalPair;
 }
 
 export function loadRows(rows: string[]): void {

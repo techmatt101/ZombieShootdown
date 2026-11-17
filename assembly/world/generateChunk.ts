@@ -98,9 +98,9 @@ function tileCentre(tile: i32): f32 {
 }
 
 function isSpawnChunkEdge(orientation: i32, cx: i32, cy: i32): bool {
-    return orientation == HORIZONTAL_EDGE
-        ? cx == 0 && (cy == 0 || cy == 1)
-        : cy == 0 && (cx == 0 || cx == 1);
+    return orientation === HORIZONTAL_EDGE
+        ? cx === 0 && (cy === 0 || cy === 1)
+        : cy === 0 && (cx === 0 || cx === 1);
 }
 
 function placeEdgeOpening(side: i32, seed: i32, orientation: i32, cx: i32, cy: i32): void {
@@ -166,7 +166,7 @@ function isFloor(x: i32, y: i32): bool {
     const insideX = x >= 0 && x <= LAST_TILE;
     const insideY = y >= 0 && y <= LAST_TILE;
     if (insideX && insideY) {
-        return unchecked(floor[tileIndex(x, y)]) == 1;
+        return unchecked(floor[tileIndex(x, y)]) === 1;
     }
     if (y < 0) return insideX && covers(TOP, x);
     if (y > LAST_TILE) return insideX && covers(BOTTOM, x);
@@ -198,7 +198,7 @@ function hypotLikeV8(a: f64, b: f64): f64 {
     const absA = Math.abs(a);
     const absB = Math.abs(b);
     const largest = Math.max(absA, absB);
-    if (largest == 0) return 0;
+    if (largest === 0) return 0;
     const scaledA = absA / largest;
     const scaledB = absB / largest;
     return Math.sqrt(scaledA * scaledA + scaledB * scaledB) * largest;
@@ -243,7 +243,7 @@ function layOutFloor(): void {
         const y = unchecked(roomY[i]);
         carveInterior(x, y, x + unchecked(roomWidth[i]) - 1, y + unchecked(roomHeight[i]) - 1);
     }
-    if (roomCount == 2) {
+    if (roomCount === 2) {
         carveCorridor(
             roomCentreX(0, ROOM_CORRIDOR_WIDTH), roomCentreY(0, ROOM_CORRIDOR_WIDTH),
             roomCentreX(1, ROOM_CORRIDOR_WIDTH), roomCentreY(1, ROOM_CORRIDOR_WIDTH),
@@ -271,7 +271,7 @@ function wallDirection(x: i32, y: i32): u8 {
 function isNextToFloor(x: i32, y: i32): bool {
     for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-            if ((dx != 0 || dy != 0) && isFloor(x + dx, y + dy)) {
+            if ((dx !== 0 || dy !== 0) && isFloor(x + dx, y + dy)) {
                 return true;
             }
         }
@@ -311,9 +311,9 @@ function addDoor(side: i32, start: i32, width: i32): void {
 function isDoorTile(x: i32, y: i32): bool {
     for (let i = 0; i < placedDoorCount; i++) {
         const offset = i * INTS_PER_DOOR;
-        const isTop = unchecked(doors[offset]) == DOOR_SIDE_TOP;
+        const isTop = unchecked(doors[offset]) === DOOR_SIDE_TOP;
         const position = isTop ? x : y;
-        const isOnDoorEdge = isTop ? y == 0 : x == 0;
+        const isOnDoorEdge = isTop ? y === 0 : x === 0;
         const start = unchecked(doors[offset + 1]);
         if (isOnDoorEdge && position >= start && position < start + unchecked(doors[offset + 2])) {
             return true;
@@ -332,8 +332,8 @@ function isCornerVertex(vx: i32, vy: i32): bool {
     const bottomLeft = letsLightThroughWhenDoorsClosed(vx - 1, vy);
     const bottomRight = letsLightThroughWhenDoorsClosed(vx, vy);
     const floorCount = <i32>topLeft + <i32>topRight + <i32>bottomLeft + <i32>bottomRight;
-    const isDiagonalPair = floorCount == 2 && topLeft == bottomRight;
-    return floorCount == 1 || floorCount == 3 || isDiagonalPair;
+    const isDiagonalPair = floorCount === 2 && topLeft === bottomRight;
+    return floorCount === 1 || floorCount === 3 || isDiagonalPair;
 }
 
 function findOpenTilesInRoom(room: i32): void {
@@ -389,7 +389,7 @@ function fillTiles(cx: i32, cy: i32): void {
 
 function placeZombies(cx: i32, cy: i32): void {
     zombieSpawnFloats = 0;
-    if (cx == 0 && cy == 0) return;
+    if (cx === 0 && cy === 0) return;
     const originX = cx * CHUNK_TILES;
     const originY = cy * CHUNK_TILES;
     for (let room = 0; room < roomCount; room++) {
@@ -415,7 +415,7 @@ function placeLamps(seed: i32, cx: i32, cy: i32): void {
     for (let room = 0; room < roomCount; room++) {
         if (spawnRandom.next() >= LAMP_CHANCE_PER_ROOM) continue;
         findOpenTilesInRoom(room);
-        if (openTileCount == 0) continue;
+        if (openTileCount === 0) continue;
         const pick = spawnRandom.int(0, openTileCount - 1);
         unchecked(lampSpawns[lampSpawnFloats++] = tileCentre(cx * CHUNK_TILES + unchecked(openTileX[pick])));
         unchecked(lampSpawns[lampSpawnFloats++] = tileCentre(cy * CHUNK_TILES + unchecked(openTileY[pick])));
@@ -425,7 +425,7 @@ function placeLamps(seed: i32, cx: i32, cy: i32): void {
 
 function mountWallLight(cx: i32, cy: i32, x: i32, y: i32, wallX: i32, wallY: i32, facing: f64, side: i32, tintRoll: f64): void {
     const mountKey = tileIndex(x, y) * SIDES + side;
-    if (isFloor(x + wallX, y + wallY) || unchecked(mounted[mountKey]) == 1) return;
+    if (isFloor(x + wallX, y + wallY) || unchecked(mounted[mountKey]) === 1) return;
     unchecked(mounted[mountKey] = 1);
     unchecked(wallLightSpawns[wallLightSpawnFloats++] = <f32>((<f64>(cx * CHUNK_TILES + x) + 0.5) * TILE_SIZE + <f64>wallX * REACH_TO_WALL));
     unchecked(wallLightSpawns[wallLightSpawnFloats++] = <f32>((<f64>(cy * CHUNK_TILES + y) + 0.5) * TILE_SIZE + <f64>wallY * REACH_TO_WALL));
@@ -446,12 +446,12 @@ function placeWallLights(seed: i32, cx: i32, cy: i32): void {
         const right = left + unchecked(roomWidth[room]) - 1;
         const bottom = top + unchecked(roomHeight[room]) - 1;
         for (let x = left + 1; x < right; x++) {
-            if ((x - left + offset) % WALL_LIGHT_SPACING != 0) continue;
+            if ((x - left + offset) % WALL_LIGHT_SPACING !== 0) continue;
             mountWallLight(cx, cy, x, top, 0, -1, FACING_DOWN, 0, tintRoll);
             mountWallLight(cx, cy, x, bottom, 0, 1, FACING_UP, 1, tintRoll);
         }
         for (let y = top + 1; y < bottom; y++) {
-            if ((y - top + offset) % WALL_LIGHT_SPACING != 0) continue;
+            if ((y - top + offset) % WALL_LIGHT_SPACING !== 0) continue;
             mountWallLight(cx, cy, left, y, -1, 0, FACING_RIGHT, 2, tintRoll);
             mountWallLight(cx, cy, right, y, 1, 0, FACING_LEFT, 3, tintRoll);
         }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderChunk } from './renderChunk';
 import { CHUNK_TILES, tileIndex } from './constants';
-import { generateChunk } from './generateChunk';
+import { loadChunkTileGenerator, type ChunkTiles } from './wasmChunkGenerator';
 import { TileType } from './TileType';
 import { FakeOffscreenCanvas } from '../testing/fakeCanvas';
 import { fakeTileAtlas } from '../testing/worldFixtures';
@@ -23,7 +23,12 @@ function drawnFrom(bitmap : ImageBitmap) {
     return sources;
 }
 
-function paintedTiles(chunk : ReturnType<typeof generateChunk>) {
+async function generatedChunk() {
+    const generate = await loadChunkTileGenerator();
+    return generate(4, 0, 0);
+}
+
+function paintedTiles(chunk : ChunkTiles) {
     const tiles : number[] = [];
     for (let y = 0; y < CHUNK_TILES; y++) {
         for (let x = 0; x < CHUNK_TILES; x++) {
@@ -34,8 +39,8 @@ function paintedTiles(chunk : ReturnType<typeof generateChunk>) {
 }
 
 describe('renderChunk', () => {
-    it('paints every tile from the colour atlas', () => {
-        const chunk = generateChunk(4, 0, 0);
+    it('paints every tile from the colour atlas', async () => {
+        const chunk = await generatedChunk();
         const atlas = fakeTileAtlas();
         const { bitmap } = renderChunk(chunk, atlas);
         const sources = drawnFrom(bitmap);
@@ -43,8 +48,8 @@ describe('renderChunk', () => {
         expect(new Set(sources)).toEqual(new Set([atlas.colours]));
     });
 
-    it('paints a matching normal map, using normals turned the same way as each floor tile', () => {
-        const chunk = generateChunk(4, 0, 0);
+    it('paints a matching normal map, using normals turned the same way as each floor tile', async () => {
+        const chunk = await generatedChunk();
         const atlas = fakeTileAtlas();
         const { normals } = renderChunk(chunk, atlas);
         const sources = drawnFrom(normals);

@@ -1,15 +1,11 @@
-import { queueEntitySprites } from './EntitySprites';
 import type { GpuContext } from './gpu/GpuContext';
-import { GpuPainter, type LightingSource } from './gpu/GpuPainter';
-import { SpriteBatch, type SpriteLayer, type TextureOwner } from './SpriteBatch';
-import type { Entity } from '../Entity';
-import type { EntityRenderer } from '../systems/RenderSystem';
+import { GpuPainter } from './gpu/GpuPainter';
+import type { FrameData } from './gpu/FrameData';
+import type { TextureLookup } from '../../engine/TextureRegistry';
 import { loadImage } from '../../lib/assets';
-import type { Camera } from '../../lib/Camera';
 import type { TextureSource } from '../../lib/Texture';
-import type { ShadowOccluder } from '../../lighting/casterShadow';
-import { CHUNK_SIZE } from '../../world/constants';
 
+const CHUNK_SIZE = 672;
 const REMEMBERED_BRIGHTNESS = 0.12;
 const OUT_OF_VIEW_LIGHTING = 0.25;
 const EXPOSURE = 1.5;
@@ -21,20 +17,10 @@ const SOFTEST_SHADOW_DISTANCE = 500;
 const NORMAL_MAP_STRENGTH = 0.7;
 const LIGHT_HEIGHT = 60;
 
-export class GpuRenderer implements EntityRenderer, TextureOwner {
-    #camera : Camera;
-    #entities : readonly Entity[] = [];
-    #shadowCasters : ShadowOccluder[] = [];
-    #background : SpriteLayer | null = null;
-    #lighting : LightingSource | null = null;
-    #batch = new SpriteBatch();
+export class GpuRenderer {
     #painter : GpuPainter | null = null;
     #isDisposed = false;
     #drawCalls = 0;
-
-    constructor(camera : Camera) {
-        this.#camera = camera;
-    }
 
     get drawCalls() {
         return this.#drawCalls;
@@ -44,7 +30,7 @@ export class GpuRenderer implements EntityRenderer, TextureOwner {
         return this.#painter !== null;
     }
 
-    async init(gpu : GpuContext) {
+    async init(gpu : GpuContext, memorySize : number) {
         const vision = await loadImage('vision');
         if (this.#isDisposed) return;
         this.#painter = new GpuPainter(gpu, {
@@ -59,42 +45,13 @@ export class GpuRenderer implements EntityRenderer, TextureOwner {
             softestShadowDistance: SOFTEST_SHADOW_DISTANCE,
             normalMapStrength: NORMAL_MAP_STRENGTH,
             lightHeight: LIGHT_HEIGHT,
-        }, vision);
+        }, vision, memorySize);
     }
 
-    setBackground(layer : SpriteLayer) {
-        this.#background = layer;
-    }
-
-    setLighting(lighting : LightingSource) {
-        this.#lighting = lighting;
-    }
-
-    render(entities : readonly Entity[]) {
-        this.#entities = entities;
-    }
-
-    paint() {
+    paint(frame : FrameData, textures : TextureLookup, isLit : boolean) {
         const painter = this.#painter;
         if (painter === null) return;
-        const batch = this.#batch;
-        batch.reset();
-        this.#background?.queue(batch);
-        queueEntitySprites(this.#entities, this.#camera, batch);
-        this.#drawCalls = painter.paint(batch, this.#lighting, this.#camera, this.#gatherShadowCasters());
-    }
-
-    #gatherShadowCasters() {
-        const casters = this.#shadowCasters;
-        casters.length = 0;
-        const entities = this.#entities;
-        for (let i = 0; i < entities.length; i++) {
-            const caster = entities[i].components.shadowCaster;
-            if (caster !== undefined && caster.active && entities[i].active) {
-                casters.push(caster);
-            }
-        }
-        return casters;
+        this.#drawCalls = painter.paint(frame, textures, isLit);
     }
 
     release(source : TextureSource) {

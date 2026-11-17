@@ -3,14 +3,11 @@ import { InputAction } from './InputAction';
 import { InputState } from './InputState';
 import { MouseAndKeyboardAdaptor } from './MouseAndKeyboardAdaptor';
 import type { MouseAndKeyboardController } from './MouseAndKeyboardController';
-import { Camera } from '../Camera';
+import { FixedCamera } from '../../testing/fixedCamera';
 import { Vector } from '../geometry/Vector';
 
 function setUp(zoom = 1) {
-    const camera = new Camera({ x: 600, y: 300 });
-    camera.zoom = zoom;
-    camera.setTarget(new Vector(1000, 1000));
-    camera.jumpToTarget();
+    const camera = new FixedCamera(1000, 1000, zoom);
     const controller = { pointerPos: new Vector(0, 0), load() {}, loadKeyMappings() {} };
     const adaptor = new MouseAndKeyboardAdaptor(controller as unknown as MouseAndKeyboardController, camera);
     const state = new InputState();
