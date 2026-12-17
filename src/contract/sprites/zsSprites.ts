@@ -5,6 +5,7 @@ export enum ZsTexture {
     ZOMBIE_DEATH = 3,
     FLASH_GLOW = 4,
     BUNNY = 5,
+    CROSSHAIR = 6,
     LAMP_LIT = 10,
     LAMP_BROKEN = 15,
     WALL_LIGHT_LIT = 20,

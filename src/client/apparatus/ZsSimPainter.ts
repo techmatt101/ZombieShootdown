@@ -5,13 +5,14 @@ import type { DataPicture } from 'apparatus/client/render/draw/DataPicture';
 import type { DrawList, Picture } from 'apparatus/client/render/draw/DrawList';
 import { Space } from 'apparatus/client/render/draw/Space';
 import type { WorldDrawing } from 'apparatus/client/render/Renderer';
-import { CHUNK_SIZE } from 'apparatus/contract/world/constants';
+import { CHUNK_SIZE, chunkId } from 'apparatus/contract/world/constants';
 import type { HdrLighting } from 'apparatus/lighting/client/HdrLighting';
 import { RecordLightFrame } from 'apparatus/lighting/client/RecordLightFrame';
 import { LightFrameRecord } from 'apparatus/lighting/contract/LightFrameRecord';
 import { FLOATS_PER_ZS_SPRITE, ZsShade, ZsSpriteAt, isAdditiveKind, isInSightKind } from '../../contract/frame/zsFrameLayout';
 import { NUMBERS_PER_FLOOR } from '../../contract/frame/ZsFloorList';
-import { textureOfSprite } from '../../contract/sprites/zsSprites';
+import { ZsHudAt } from '../../contract/frame/ZsHud';
+import { ZsTexture, textureOfSprite } from '../../contract/sprites/zsSprites';
 import type { MaskPictures } from '../render/MaskPictures';
 import type { SpritePictures } from '../render/SpritePictures';
 import type { ZsSimFrame } from '../sim/ZsSimFrame';
@@ -21,12 +22,9 @@ import type { ZsFloorLook } from './ZsFloors';
 const UNTURNED = 0;
 const OPAQUE = 1;
 const BLACK = rgb(0x000000);
-const CHUNK_KEY_OFFSET = 1 << 15;
-const CHUNK_KEY_SPAN = 1 << 16;
-
-function chunkNumber(cx : number, cy : number) {
-    return (cx + CHUNK_KEY_OFFSET) * CHUNK_KEY_SPAN + cy + CHUNK_KEY_OFFSET;
-}
+const CROSSHAIR_SIZE = 32;
+const HALF_CROSSHAIR = CROSSHAIR_SIZE / 2;
+const SCREEN_PIXEL = 1;
 
 export class ZsSimPainter implements WorldDrawing<ZsSimFrame>, ChunkPictureListener<ZsFloorLook> {
     isLit = true;
@@ -50,11 +48,11 @@ export class ZsSimPainter implements WorldDrawing<ZsSimFrame>, ChunkPictureListe
     }
 
     pictured(chunk : ChunkPicture<ZsFloorLook>) {
-        this.#floors.set(chunkNumber(chunk.cx, chunk.cy), chunk);
+        this.#floors.set(chunkId(chunk.cx, chunk.cy), chunk);
     }
 
     forgotten(chunk : ChunkPicture<ZsFloorLook>) {
-        const number = chunkNumber(chunk.cx, chunk.cy);
+        const number = chunkId(chunk.cx, chunk.cy);
         if (this.#floors.get(number) === chunk) this.#floors.delete(number);
     }
 
@@ -70,6 +68,19 @@ export class ZsSimPainter implements WorldDrawing<ZsSimFrame>, ChunkPictureListe
         this.#drawSprites(list, frame, isLit, false);
         if (isLit) this.#lighting.composite(list, lightFrame);
         this.#drawSprites(list, frame, isLit, true);
+        this.#drawCrosshair(list, frame);
+    }
+
+    #drawCrosshair(list : DrawList, frame : ZsSimFrame) {
+        const hud = frame.hud;
+        if (hud[ZsHudAt.POINTER_SHOWN] === 0) return;
+        const picture = this.#pictures.pictureOf(ZsTexture.CROSSHAIR);
+        if (picture === null) return;
+        const zoom = hud[ZsHudAt.ZOOM];
+        const x = (hud[ZsHudAt.POINTER_X] - Math.trunc(hud[ZsHudAt.VIEW_LEFT])) * zoom;
+        const y = (hud[ZsHudAt.POINTER_Y] - Math.trunc(hud[ZsHudAt.VIEW_TOP])) * zoom;
+        list.space(Space.SCREEN, SCREEN_PIXEL, 0, 0, SCREEN_PIXEL, 0, 0);
+        list.sprite(picture, Math.round(x - HALF_CROSSHAIR), Math.round(y - HALF_CROSSHAIR), CROSSHAIR_SIZE, CROSSHAIR_SIZE);
     }
 
     #drawFloors(list : DrawList, frame : ZsSimFrame) {
@@ -77,7 +88,7 @@ export class ZsSimPainter implements WorldDrawing<ZsSimFrame>, ChunkPictureListe
         const look = this.#lighting.ids.litLook;
         for (let i = 0; i < frame.floorCount; i++) {
             const cx = cells[i * NUMBERS_PER_FLOOR], cy = cells[i * NUMBERS_PER_FLOOR + 1];
-            const held = this.#floors.get(chunkNumber(cx, cy))?.held ?? null;
+            const held = this.#floors.get(chunkId(cx, cy))?.held ?? null;
             if (held === null) continue;
             list.sprite(held, cx * CHUNK_SIZE, cy * CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE).look(look);
         }

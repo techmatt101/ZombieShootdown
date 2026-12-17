@@ -4,9 +4,12 @@ import type { StickActions } from 'apparatus/client/input/InputTarget';
 import { type KeyMappings, resolveKeyMappings } from 'apparatus/client/input/KeyMapper';
 import { MouseAndKeyboardAdaptor as ShellMouseAndKeyboardAdaptor } from 'apparatus/client/input/MouseAndKeyboardAdaptor';
 import { MouseAndKeyboardController as ShellMouseAndKeyboardController } from 'apparatus/client/input/MouseAndKeyboardController';
+import { TouchController } from 'apparatus/client/input/TouchController';
 import type { Painter } from 'apparatus/client/paint/Painter';
 import type { ShellFloors } from 'apparatus/client/shell/GameShell';
 import { type DebugLayers, drawDebugShapes } from 'apparatus/client/debug/DebugOverlay';
+import type { HitchMeter } from 'apparatus/client/debug/HitchMeter';
+import type { GpuExecutor } from 'apparatus/client/render/gpu/GpuExecutor';
 import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ui } from '../../app';
 import { Config } from '../../config';
@@ -14,28 +17,18 @@ import { ZsEvent, NUMBERS_PER_EVENT } from '../../contract/game/ZsEvents';
 import { ZsMode } from '../../contract/game/ZsMode';
 import { ZsHudAt, type ZsNearbyDoor } from '../../contract/frame/ZsHud';
 import { ZsAction } from '../../contract/input/ZsAction';
-import { ZsInputFrame } from '../../contract/input/ZsInputFrame';
-import type { ViewBounds, ViewCamera } from '../ViewCamera';
-import { Canvas, HudCanvas } from '../../lib/Canvas';
-import { ActionToggle } from '../../lib/controllers/ActionToggle';
-import { InputAction } from '../../lib/controllers/InputAction';
-import { InputHandler } from '../../lib/controllers/InputHandler';
-import type { InputState } from '../../lib/controllers/InputState';
-import { MouseAndKeyboardAdaptor } from '../../lib/controllers/MouseAndKeyboardAdaptor';
-import { MouseAndKeyboardController } from '../../lib/controllers/MouseAndKeyboardController';
-import { Sound, SoundController } from '../../lib/controllers/SoundController';
+import { Canvas } from '../../lib/Canvas';
 import { byId } from '../../lib/dom';
 import type { IVector } from '../../lib/geometry/IVector';
-import { PerfStats } from '../../lib/PerfStats';
-import { loadImage, loadSound, whenAssetsLoaded } from '../../lib/assets';
+import { loadImage, whenAssetsLoaded } from '../../lib/assets';
+import type { GameSound } from '../zsSound';
 import { TaskCollection } from '../../lib/TaskCollection';
 import { GAME_IMAGES, GameImage, type ImageSizes, describeGameSprites, gameImageUrls, imageUrl } from '../art/gameSprites';
-import { Crosshair } from '../Crosshair';
 import type { DebugCommands } from '../DebugTool';
 import { PerfOverlay } from '../PerfOverlay';
 import { MaskPictures } from '../render/MaskPictures';
 import { SpritePictures } from '../render/SpritePictures';
-import { ZsControls } from '../shell/ZsInput';
+import { PageAction, PressToggle, ZsPageInputFrame } from '../input/ZsPageInput';
 import { openZsShell, type ZsShellPartsOf } from '../shell/zsShell';
 import type { ZsSim } from '../sim/ZsSim';
 import type { ZsSimFrame } from '../sim/ZsSimFrame';
@@ -43,6 +36,7 @@ import { SpriteCrops } from './SpriteCrops';
 import { ZsFloorLooks, ZsFloorSource, type ZsFloorLook } from './ZsFloors';
 import { ZsSimHost } from './ZsSimHost';
 import { ZsSimPainter } from './ZsSimPainter';
+import { isLightingOn } from '../settings';
 
 const WORLD_LAYER = 0;
 const NOTHING_SELECTED = -1;
@@ -57,6 +51,9 @@ const ZS_ACTION_NAMES = {
     DOWN: ZsAction.DOWN,
     LEFT: ZsAction.LEFT,
     RIGHT: ZsAction.RIGHT,
+    ZOOM_IN: PageAction.ZOOM_IN,
+    ZOOM_OUT: PageAction.ZOOM_OUT,
+    TOGGLE_DEBUG: PageAction.TOGGLE_DEBUG,
 } as const;
 
 type ZsActionName = keyof typeof ZS_ACTION_NAMES;
@@ -77,13 +74,12 @@ function zsMappings(mappings : KeyMappings<string>) : KeyMappings<ZsActionName> 
     return kept;
 }
 
-type SimShellParts = ZsShellPartsOf<ZsSimFrame, ZsSimHost, ZsInputFrame, ZsFloorLook>;
+type SimShellParts = ZsShellPartsOf<ZsSimFrame, ZsSimHost, ZsPageInputFrame, ZsFloorLook>;
 
-class SimCamera implements ViewCamera {
-    zoom = 1;
-    readonly view : ViewBounds = { left: 0, top: 0, right: 0, bottom: 0 };
-    readonly target = { x: 0, y: 0 };
-    readonly halfView = { x: 0, y: 0 };
+class SimCamera {
+    #zoom = 1;
+    #left = 0;
+    #top = 0;
     #sim : ZsSim | null = null;
 
     use(sim : ZsSim) {
@@ -91,26 +87,14 @@ class SimCamera implements ViewCamera {
     }
 
     refresh(hud : Float64Array<ArrayBufferLike>) {
-        this.zoom = hud[ZsHudAt.ZOOM];
-        this.halfView.x = hud[ZsHudAt.HALF_VIEW_WIDTH];
-        this.halfView.y = hud[ZsHudAt.HALF_VIEW_HEIGHT];
-        this.view.left = hud[ZsHudAt.VIEW_LEFT];
-        this.view.top = hud[ZsHudAt.VIEW_TOP];
-        this.view.right = this.view.left + this.halfView.x * 2;
-        this.view.bottom = this.view.top + this.halfView.y * 2;
-        this.target.x = hud[ZsHudAt.HAS_TARGET] !== 0 ? hud[ZsHudAt.TARGET_X] : hud[ZsHudAt.CAMERA_X];
-        this.target.y = hud[ZsHudAt.HAS_TARGET] !== 0 ? hud[ZsHudAt.TARGET_Y] : hud[ZsHudAt.CAMERA_Y];
+        this.#zoom = hud[ZsHudAt.ZOOM];
+        this.#left = hud[ZsHudAt.VIEW_LEFT];
+        this.#top = hud[ZsHudAt.VIEW_TOP];
     }
 
     screenToWorld(screen : IVector, out : IVector) {
-        out.x = this.view.left + screen.x / this.zoom;
-        out.y = this.view.top + screen.y / this.zoom;
-        return out;
-    }
-
-    worldToScreen(world : IVector, out : IVector) {
-        out.x = (world.x - Math.trunc(this.view.left)) * this.zoom;
-        out.y = (world.y - Math.trunc(this.view.top)) * this.zoom;
+        out.x = this.#left + screen.x / this.#zoom;
+        out.y = this.#top + screen.y / this.#zoom;
         return out;
     }
 
@@ -167,21 +151,16 @@ export class ApparatusGame {
     readonly engine = new SimFacts();
     readonly mode : ZsMode;
     canvas : Canvas;
-    hud : HudCanvas;
-    input : InputHandler;
-    inputState : InputState;
-    sound : SoundController;
+    readonly input = new ZsPageInputFrame();
+    readonly sound : GameSound;
     camera = new SimCamera();
     pictures = new SpritePictures();
-    debugView : ActionToggle;
+    debugView : PressToggle;
     levelSetupTasks : TaskCollection;
-    perf = new PerfStats();
     readonly #seed : number;
     readonly #makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>;
     #lifetime = new AbortController();
-    #perfOverlay = new PerfOverlay(this.perf);
-    #crosshair : Crosshair;
-    #pointer = { x: 0, y: 0 };
+    #perfOverlay : PerfOverlay | null = null;
     #parts : SimShellParts | null = null;
     #host : ZsSimHost | null = null;
     #painter : ZsSimPainter | null = null;
@@ -205,19 +184,13 @@ export class ApparatusGame {
         movePlayerTo: (x, y) => this.engine.sim?.movePlayerTo(x, y),
     };
 
-    constructor(makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>, seed : number, mode : ZsMode) {
+    constructor(makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>, seed : number, mode : ZsMode, sound : GameSound) {
         this.#makeSim = makeSim;
         this.mode = mode;
         this.#seed = seed;
         this.canvas = new Canvas(byId<HTMLCanvasElement>('game'));
-        this.hud = new HudCanvas(byId<HTMLCanvasElement>('hud'));
-        this.#crosshair = new Crosshair(this.camera);
-        this.sound = new SoundController(Config.sound);
-        this.input = new InputHandler(this.signal);
-        this.inputState = this.input.getState();
-        const mouseAndKeyboardController = new MouseAndKeyboardController(this.canvas.element, this.signal);
-        this.input.loadController(new MouseAndKeyboardAdaptor(mouseAndKeyboardController, this.camera));
-        this.debugView = new ActionToggle(this.inputState, InputAction.TOGGLE_DEBUG, Config.debug);
+        this.sound = sound;
+        this.debugView = new PressToggle(this.input, PageAction.TOGGLE_DEBUG, Config.debug);
 
         this.levelSetupTasks = new TaskCollection('Level Setup')
             .add('Renderer', async () => {
@@ -229,22 +202,16 @@ export class ApparatusGame {
                     onGone: (error) => this.#floorsGone(error),
                     curtainUnder: null,
                 });
-                const parts = await openZsShell<ZsSimFrame, ZsSimHost, ZsInputFrame, ZsFloorLook>(this.canvas.element, this.pictures, {
+                const parts = await openZsShell<ZsSimFrame, ZsSimHost, ZsPageInputFrame, ZsFloorLook>(this.canvas.element, this.pictures, {
                     inputRead: () => this.#inputRead(),
                     update: (dt) => this.#updateUi(dt),
-                    beforePaint: () => this.perf.begin('render'),
                     painted: () => this.#painted(),
                 }, await loadImage('vision'), gameImageUrls(), () => this.#gpuGone(), floors);
                 if (parts === null) throw new Error('WebGPU is not supported');
                 this.#parts = parts;
             })
-            .add('Controllers', () => {
-                mouseAndKeyboardController.loadKeyMappings(Config.keyMappings);
-                void loadSound('horror-ambient').then((audio) => {
-                    audio.loop = true;
-                    this.sound.load(Sound.AMBIENT, audio);
-                    this.sound.play(Sound.AMBIENT);
-                });
+            .add('Sound', () => {
+                this.sound.start();
             })
             .add('World', async () => {
                 const sizes = this.#sizes = await imageSizes();
@@ -297,8 +264,7 @@ export class ApparatusGame {
     #attach(sim : ZsSim) {
         const parts = this.#shellParts;
         const shell = parts.shell;
-        const frame = new ZsInputFrame();
-        const input = new ShellInputHandler(frame, shell.signal);
+        const input = new ShellInputHandler(this.input, shell.signal);
         const host = this.#host = new ZsSimHost(sim, this.pictures.describedIds(), () => this.#stepped());
         shell.attach(host, input);
         const shown = host.lastFrame;
@@ -309,15 +275,17 @@ export class ApparatusGame {
         const gamepad = new ShellGamepadController(shown.inputPose);
         input.loadController(new ShellMouseAndKeyboardAdaptor(keyboard, shown.inputPose, KEYBOARD_STICK));
         input.loadController(gamepad);
-        input.loadController(new ZsControls(this.input));
+        input.loadController(new TouchController(this.canvas.element, shell.signal));
         input.load();
         keyboard.loadKeyBindings(resolveKeyMappings(zsMappings(Config.keyMappings), ZS_ACTION_NAMES));
         gamepad.loadKeyBindings(resolveKeyMappings(zsMappings(Config.gamepadKeyMappings), ZS_ACTION_NAMES));
         const executor = parts.executor();
         const masks = this.#masks = new MaskPictures(shown.light.memorySize, executor);
         const painter = this.#painter = new ZsSimPainter(parts.lighting, this.pictures, new SpriteCrops(this.#sizes!), masks);
+        painter.isLit = isLightingOn();
         shell.floors?.listen(painter);
         shell.renderer.addWorldDrawing(WORLD_LAYER, painter);
+        this.#countForTheReadout(shell.hitches, executor);
         this.#showDebug(this.debugView.isOn);
     }
 
@@ -350,8 +318,6 @@ export class ApparatusGame {
     }
 
     #inputRead() {
-        this.perf.frame();
-        this.perf.begin('update');
         this.debugView.update();
         this.#showDebug(this.debugView.isOn);
     }
@@ -364,42 +330,27 @@ export class ApparatusGame {
         const host = this.#host;
         if (host !== null) this.#readFacts(host.lastFrame.hud);
         ui.update(dt);
-        this.perf.end('update');
     }
 
     #painted() {
-        this.perf.end('render');
         this.#masks?.endFrame();
-        this.#paintHud();
+        ui.present(this.debugView.isOn);
         return true;
     }
 
-    #paintHud() {
-        const ctx = this.hud.context;
-        this.hud.beginFrame();
-        const isDebugViewOn = this.debugView.isOn;
-        if (isDebugViewOn) ui.drawDebug(ctx);
-        ui.paint(ctx);
-        this.#paintCrosshair(ctx);
-    }
-
     #paintPerf(ctx : CanvasRenderingContext2D, width : number) {
-        const hud = this.engine.hud;
-        this.perf.count('entities', hud[ZsHudAt.ENTITY_COUNT]);
-        this.perf.count('chunks', hud[ZsHudAt.CHUNK_COUNT]);
-        this.perf.count('chunks pending', this.#shellParts.shell.floors?.waiting ?? 0);
-        this.perf.count('collision pairs', hud[ZsHudAt.COLLISION_PAIRS]);
-        this.perf.count('draw calls', this.#shellParts.executor().counts.drawCalls);
-        this.perf.count('light points', hud[ZsHudAt.LIGHT_POINTS]);
-        this.#perfOverlay.paint(ctx, width);
+        this.#perfOverlay?.paint(ctx, width);
     }
 
-    #paintCrosshair(ctx : CanvasRenderingContext2D) {
-        const hud = this.engine.hud;
-        if (hud[ZsHudAt.POINTER_SHOWN] === 0) return;
-        this.#pointer.x = hud[ZsHudAt.POINTER_X];
-        this.#pointer.y = hud[ZsHudAt.POINTER_Y];
-        this.#crosshair.paint(ctx, this.#pointer);
+    #countForTheReadout(hitches : HitchMeter, executor : GpuExecutor) {
+        const floors = this.#shellParts.shell.floors;
+        hitches.addCounter('entities', () => this.engine.hud[ZsHudAt.ENTITY_COUNT]);
+        hitches.addCounter('chunks', () => this.engine.hud[ZsHudAt.CHUNK_COUNT]);
+        hitches.addCounter('chunks pending', () => floors === null ? 0 : floors.waiting);
+        hitches.addCounter('collision pairs', () => this.engine.hud[ZsHudAt.COLLISION_PAIRS]);
+        hitches.addCounter('draw calls', () => executor.counts.drawCalls);
+        hitches.addCounter('light points', () => this.engine.hud[ZsHudAt.LIGHT_POINTS]);
+        this.#perfOverlay = new PerfOverlay(hitches);
     }
 
     #handleEvents() {
@@ -441,14 +392,14 @@ export class ApparatusGame {
     end() {
         this.#parts?.shell.loop.pause();
         this.#lifetime.abort();
-        this.sound.pauseAll();
+        this.sound.suspend();
         document.exitPointerLock?.();
         ui.gameOver({ score: this.engine.score, wave: this.mode === ZsMode.WAVES ? this.engine.wave : undefined });
     }
 
     dispose() {
         this.#lifetime.abort();
-        this.sound.stopAll();
+        this.sound.suspend();
         const parts = this.#parts;
         if (parts !== null) {
             parts.shell.dispose();

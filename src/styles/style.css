@@ -38,7 +38,56 @@ body {
     position: absolute;
     top: 0;
     left: 0;
+    width: 1200px;
+    height: 650px;
     pointer-events: none;
+    color: #fff;
+    font-family: 'visitor';
+}
+
+#hud[hidden] {
+    display: none;
+}
+
+.hud-text {
+    position: absolute;
+    margin: 0;
+    line-height: 0;
+    white-space: pre;
+}
+
+.hud-line {
+    left: 20px;
+    font-size: 20pt;
+}
+
+#hud-health {
+    top: 619px;
+}
+
+#hud-health.hurt {
+    color: #f00;
+}
+
+#hud-score {
+    top: 594px;
+}
+
+#hud-wave {
+    top: 569px;
+}
+
+#hud-door {
+    left: 0;
+    width: 1200px;
+    text-align: center;
+    top: 619px;
+}
+
+#hud-selected {
+    left: 5px;
+    top: 7px;
+    font-size: 10pt;
 }
 
 .retro,

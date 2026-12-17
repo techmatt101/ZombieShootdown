@@ -64,9 +64,6 @@ export class GameOverInterface implements IUI {
     update(dt : number) {
     }
 
-    paint(ctx : CanvasRenderingContext2D) {
-    }
-
-    drawDebug(ctx : CanvasRenderingContext2D) {
+    present(isDebugViewOn : boolean) {
     }
 }

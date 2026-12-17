@@ -1,11 +1,11 @@
-import type { KeyMappings } from './lib/controllers/KeyMapper';
+import type { KeyMappings } from 'apparatus/client/input/KeyMapper';
 
 export interface GameConfig {
     debug : boolean;
     sound : boolean;
     skipMenu : boolean;
-    keyMappings : KeyMappings;
-    gamepadKeyMappings : KeyMappings;
+    keyMappings : KeyMappings<string>;
+    gamepadKeyMappings : KeyMappings<string>;
 }
 
 export const Config : GameConfig = {

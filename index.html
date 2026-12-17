@@ -10,7 +10,13 @@
 <body>
 
 <div id="game-container">
-    <canvas id="hud" width="1200" height="650"></canvas>
+    <div id="hud" hidden>
+        <p class="hud-text" id="hud-selected" hidden></p>
+        <p class="hud-text hud-line" id="hud-wave" hidden></p>
+        <p class="hud-text hud-line" id="hud-score"></p>
+        <p class="hud-text hud-line" id="hud-health"></p>
+        <p class="hud-text hud-line" id="hud-door" hidden></p>
+    </div>
 
     <div id="overlay">
         Loading...
@@ -29,6 +35,7 @@
                 </div>
 
                 <button class="btn" id="option">Options</button>
+                <button class="btn" id="bunnies">Bunny Bench</button>
                 <button class="btn" id="about">About</button>
             </div>
         </section>
@@ -62,7 +69,7 @@
                 </div>
                 <div>
                     <label class="label">Lighting</label>
-                    <button class="btn">On</button>
+                    <button class="btn" id="option-lighting">On</button>
                 </div>
                 <div>
                     <label class="label">Debug</label>
@@ -73,7 +80,7 @@
                 </div>
                 <br>
                 <div>
-                    <button class="btn">Back</button>
+                    <button class="btn" id="options-back">Back</button>
                 </div>
             </div>
         </section>

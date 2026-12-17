@@ -1,7 +1,6 @@
 const ASSET_PATH = 'assets/';
 
 const images = new Map<string, Promise<HTMLImageElement>>();
-const sounds = new Map<string, Promise<HTMLAudioElement>>();
 const pending = new Set<Promise<unknown>>();
 
 function track<T>(label : string, request : Promise<T>) : Promise<T> {
@@ -19,19 +18,6 @@ export function loadImage(name : string) : Promise<HTMLImageElement> {
         img.src = `${ASSET_PATH}img/${name}.png`;
         request = track(`${name} image`, img.decode().then(() => img));
         images.set(name, request);
-    }
-    return request;
-}
-
-export function loadSound(name : string) : Promise<HTMLAudioElement> {
-    let request = sounds.get(name);
-    if (request === undefined) {
-        const audio = new Audio(`${ASSET_PATH}audio/${name}.mp3`);
-        request = track(`${name} audio`, new Promise<HTMLAudioElement>((resolve, reject) => {
-            audio.addEventListener('canplaythrough', () => resolve(audio), { once: true });
-            audio.addEventListener('error', () => reject(new Error(`Failed to load audio: ${name}`)), { once: true });
-        }));
-        sounds.set(name, request);
     }
     return request;
 }

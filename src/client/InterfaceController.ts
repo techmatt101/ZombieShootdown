@@ -3,6 +3,7 @@ import { GameOverInterface, type GameOverActions, type GameResult } from './inte
 import type { IUI } from './interfaces/IUI';
 import { MenuInterface, type MenuActions } from './interfaces/MenuInterface';
 import type { IUpdate } from '../lib/IUpdate';
+import { byId } from '../lib/dom';
 
 export class InterfaceController implements IUpdate {
     #menu : MenuInterface;
@@ -20,6 +21,10 @@ export class InterfaceController implements IUpdate {
         this.#ui = new GameInterface(game);
     }
 
+    present(isDebugViewOn : boolean) {
+        this.#ui.present(isDebugViewOn);
+    }
+
     gameOver(result : GameResult) {
         this.#menu.hide();
         this.#gameOver.show(result);
@@ -28,19 +33,12 @@ export class InterfaceController implements IUpdate {
 
     showMenu() {
         this.#gameOver.hide();
+        byId('hud').hidden = true;
         this.#menu.show();
         this.#ui = this.#menu;
     }
 
     update(dt : number) {
         this.#ui.update(dt);
-    }
-
-    paint(ctx : CanvasRenderingContext2D) {
-        this.#ui.paint(ctx);
-    }
-
-    drawDebug(ctx : CanvasRenderingContext2D) {
-        this.#ui.drawDebug(ctx);
     }
 }

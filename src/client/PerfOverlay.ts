@@ -1,24 +1,31 @@
-import type { PerfStats } from '../lib/PerfStats';
+import type { HitchMeter } from 'apparatus/client/debug/HitchMeter';
 
 const LINE_HEIGHT = 14;
 const PADDING = 8;
 const WIDTH = 210;
+const FRAMES_AVERAGED = 64;
+const MS_PER_SECOND = 1000;
+const MS_DIGITS = 2;
 
 export class PerfOverlay {
-    #stats : PerfStats;
+    readonly #hitches : HitchMeter;
+    readonly #lines : string[] = [];
 
-    constructor(stats : PerfStats) {
-        this.#stats = stats;
+    constructor(hitches : HitchMeter) {
+        this.#hitches = hitches;
     }
 
-    paint(ctx : CanvasRenderingContext2D, width = ctx.canvas.width) {
-        const frameTime = this.#stats.timing('frame');
-        const lines = [`fps ${frameTime > 0 ? Math.round(1000 / frameTime) : 0}`];
-        for (const [name, milliseconds] of this.#stats.timings()) {
-            lines.push(`${name} ${milliseconds.toFixed(2)}ms`);
-        }
-        for (const [name, value] of this.#stats.counters()) {
-            lines.push(`${name} ${value}`);
+    paint(ctx : CanvasRenderingContext2D, width : number) {
+        const hitches = this.#hitches;
+        const mean = hitches.recentMean(FRAMES_AVERAGED);
+        const lines = this.#lines;
+        lines.length = 0;
+        lines.push(`fps ${mean.gap > 0 ? Math.round(MS_PER_SECOND / mean.gap) : 0}`);
+        lines.push(`step ${mean.step.toFixed(MS_DIGITS)}ms`);
+        lines.push(`paint ${mean.paint.toFixed(MS_DIGITS)}ms`);
+        lines.push(`frame ${mean.gap.toFixed(MS_DIGITS)}ms`);
+        for (let i = 0; i < hitches.counterCount; i++) {
+            lines.push(`${hitches.counterName(i)} ${hitches.count(i)}`);
         }
 
         const left = width - WIDTH - PADDING;

@@ -6,6 +6,8 @@ import { BunnyBench } from './client/bench/BunnyBench';
 import { DebugTool } from './client/DebugTool';
 import { InterfaceController } from './client/InterfaceController';
 import { Config } from './config';
+import { AudioMixer } from 'apparatus/client/audio/AudioMixer';
+import { MixedSound, SILENCE, ZS_SOUND, type GameSound } from './client/zsSound';
 import { byId } from './lib/dom';
 import { ZsMode } from './contract/game/ZsMode';
 import { LocalZsSim } from './client/sim/LocalZsSim';
@@ -25,6 +27,8 @@ let currentGame : ApparatusGame | BunnyBench | null = null;
 let restartCurrentGame : (() => void) | null = null;
 
 describeOnly();
+
+const sound : GameSound = Config.sound ? new MixedSound(new AudioMixer(ZS_SOUND)) : SILENCE;
 
 window.addEventListener('load', () => {
     ui = new InterfaceController({
@@ -69,7 +73,7 @@ function startGame(mode : ZsMode) {
     overlay.textContent = 'Loading...';
     overlay.hidden = false;
     restartCurrentGame = () => startGame(mode);
-    const game = new ApparatusGame(isSimRunAsTypeScript() ? localSim : wasmSim, worldSeed(), mode);
+    const game = new ApparatusGame(isSimRunAsTypeScript() ? localSim : wasmSim, worldSeed(), mode, sound);
     replaceCurrentGame(game);
     game.load().catch((error : unknown) => showLoadFailure(overlay, error));
 }

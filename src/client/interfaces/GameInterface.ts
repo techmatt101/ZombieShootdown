@@ -1,9 +1,8 @@
 import type { IUI } from './IUI';
 import { ZsNearbyDoor } from '../../contract/frame/ZsHud';
 import { ZsMode } from '../../contract/game/ZsMode';
-import { InputAction } from '../../lib/controllers/InputAction';
-import type { InputState } from '../../lib/controllers/InputState';
-import type { SoundController } from '../../lib/controllers/SoundController';
+import { PageAction } from '../input/ZsPageInput';
+import type { GameSound } from '../zsSound';
 import type { Canvas } from '../../lib/Canvas';
 import type { IVector } from '../../lib/geometry/IVector';
 import { byId } from '../../lib/dom';
@@ -19,8 +18,8 @@ export interface PlayedGame {
     readonly mode : ZsMode;
     readonly canvas : Canvas;
     readonly camera : { screenToWorld(screen : IVector, out : IVector) : IVector; zoomBy(amount : number) : void };
-    readonly inputState : InputState;
-    readonly sound : SoundController;
+    readonly input : { isHeld(action : number) : boolean };
+    readonly sound : GameSound;
     readonly loop : { start() : void; pause() : void };
     readonly signal : AbortSignal;
 }
@@ -29,6 +28,17 @@ const ZOOM_SPEED = 0.1;
 const NOTHING_SELECTED = -1;
 const ENTITY_KINDS = ['None', 'Player', 'Torch', 'Gun', 'Bullet', 'Muzzle Flash', 'Zombie', 'Dead Zombie', 'Lamp', 'Wall Light', 'Door', 'Bunny'];
 
+const HURT = 'hurt';
+const NOT_SHOWN = Number.NaN;
+
+enum DoorPrompt {
+    NONE,
+    OPEN,
+    CLOSE,
+}
+
+const DOOR_PROMPTS = ['', 'E: open door', 'E: close door'];
+
 export class GameInterface implements IUI {
     #game : PlayedGame;
     #paused = false;
@@ -36,24 +46,43 @@ export class GameInterface implements IUI {
     #overlayElement : HTMLElement;
     #selectedEntity = NOTHING_SELECTED;
     #clickedAt = { x: 0, y: 0 };
+    readonly #health : HTMLElement;
+    readonly #score : HTMLElement;
+    readonly #wave : HTMLElement;
+    readonly #door : HTMLElement;
+    readonly #selected : HTMLElement;
+    #shownHealth = NOT_SHOWN;
+    #shownScore = NOT_SHOWN;
+    #shownWave = NOT_SHOWN;
+    #isHurtShown = false;
+    #shownDoor = DoorPrompt.NONE;
 
 
     constructor(game : PlayedGame) {
         this.#game = game;
         this.#overlayElement = byId('overlay');
         this.#overlayElement.hidden = true;
+        this.#health = byId('hud-health');
+        this.#score = byId('hud-score');
+        this.#wave = byId('hud-wave');
+        this.#door = byId('hud-door');
+        this.#selected = byId('hud-selected');
+        this.#wave.hidden = game.mode !== ZsMode.WAVES;
+        this.#door.hidden = true;
+        this.#selected.hidden = true;
+        byId('hud').hidden = false;
 
         window.addEventListener('keyup', (e : KeyboardEvent) => {
             if (e.code === 'Escape') {
                 if (this.#paused) {
                     this.hide();
-                    this.#game.sound.resumeAll();
+                    this.#game.sound.resume();
                     this.#game.loop.start();
                     this.#paused = false;
                 } else {
                     this.pause();
                     this.#game.loop.pause();
-                    this.#game.sound.pauseAll();
+                    this.#game.sound.suspend();
                     this.#paused = true;
                 }
             }
@@ -64,7 +93,8 @@ export class GameInterface implements IUI {
             const world = this.#game.camera.screenToWorld({ x: e.offsetX, y: e.offsetY }, this.#clickedAt);
             this.#selectedEntity = this.#game.engine.exports.entityAt(world.x, world.y);
             if (this.#selectedEntity !== NOTHING_SELECTED) {
-                console.log(`Selected ${this.#describeSelected()}`);
+                this.#selected.textContent = this.#describeSelected();
+                console.log(`Selected ${this.#selected.textContent}`);
             }
         }, { signal: game.signal });
     }
@@ -79,51 +109,52 @@ export class GameInterface implements IUI {
     }
 
     update(dt : number) {
-        if (this.#game.inputState.isKeyDown(InputAction.ZOOM_IN)) {
+        if (this.#game.input.isHeld(PageAction.ZOOM_IN)) {
             this.#game.camera.zoomBy(ZOOM_SPEED * dt);
         }
 
-        if (this.#game.inputState.isKeyDown(InputAction.ZOOM_OUT)) {
+        if (this.#game.input.isHeld(PageAction.ZOOM_OUT)) {
             this.#game.camera.zoomBy(-ZOOM_SPEED * dt);
         }
     }
 
-    paint(ctx : CanvasRenderingContext2D) {
-        ctx.font = '20pt visitor';
-        ctx.fillStyle = '#fff';
-
-        const lineHeight = 25, margin = 20;
-        let line = 1;
-
+    present(isDebugViewOn : boolean) {
         const engine = this.#game.engine;
         const health = engine.playerHealth;
-        if (this.#lastHealth !== health) {
-            ctx.fillStyle = '#f00';
-            this.#lastHealth = health;
+        const isHurt = this.#lastHealth !== health;
+        this.#lastHealth = health;
+        if (isHurt !== this.#isHurtShown) {
+            this.#isHurtShown = isHurt;
+            this.#health.classList.toggle(HURT, isHurt);
         }
-        ctx.fillText(`Health: ${health}`, margin, this.#game.canvas.height - lineHeight * line++);
-
-        ctx.fillStyle = '#fff';
-
-        ctx.fillText(`Score: ${engine.score}`, margin, this.#game.canvas.height - lineHeight * line++);
-        if (this.#game.mode === ZsMode.WAVES) {
-            ctx.fillText(`Wave: ${engine.wave}`, margin, this.#game.canvas.height - lineHeight * line++);
+        if (health !== this.#shownHealth) {
+            this.#shownHealth = health;
+            this.#health.textContent = `Health: ${health}`;
         }
-
-        const nearbyDoor = engine.nearbyDoor;
-        if (nearbyDoor !== ZsNearbyDoor.NONE) {
-            const doorAction = nearbyDoor === ZsNearbyDoor.OPEN ? 'close' : 'open';
-            ctx.textAlign = 'center';
-            ctx.fillText(`E: ${doorAction} door`, this.#game.canvas.width / 2, this.#game.canvas.height - lineHeight);
-            ctx.textAlign = 'start';
+        const score = engine.score;
+        if (score !== this.#shownScore) {
+            this.#shownScore = score;
+            this.#score.textContent = `Score: ${score}`;
         }
+        const wave = engine.wave;
+        if (this.#game.mode === ZsMode.WAVES && wave !== this.#shownWave) {
+            this.#shownWave = wave;
+            this.#wave.textContent = `Wave: ${wave}`;
+        }
+        this.#showDoor(this.#doorPrompt(engine.nearbyDoor));
+        this.#selected.hidden = !isDebugViewOn || this.#selectedEntity === NOTHING_SELECTED;
     }
 
-    drawDebug(ctx : CanvasRenderingContext2D) {
-        if (this.#selectedEntity === NOTHING_SELECTED) return;
-        ctx.fillStyle = '#fff';
-        ctx.font = '10pt visitor';
-        ctx.fillText(this.#describeSelected(), 5, 10);
+    #doorPrompt(nearbyDoor : ZsNearbyDoor) {
+        if (nearbyDoor === ZsNearbyDoor.NONE) return DoorPrompt.NONE;
+        return nearbyDoor === ZsNearbyDoor.OPEN ? DoorPrompt.CLOSE : DoorPrompt.OPEN;
+    }
+
+    #showDoor(prompt : DoorPrompt) {
+        if (prompt === this.#shownDoor) return;
+        this.#shownDoor = prompt;
+        this.#door.hidden = prompt === DoorPrompt.NONE;
+        this.#door.textContent = DOOR_PROMPTS[prompt];
     }
 
     #describeSelected() {

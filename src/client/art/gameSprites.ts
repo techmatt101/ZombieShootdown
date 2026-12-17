@@ -22,11 +22,12 @@ export enum GameImage {
     ZOMBIE_DEATH = 'zombie-death',
     TILES = 'tiles',
     TILE_NORMALS = 'tiles_n',
+    CROSSHAIR = 'crosshair',
 }
 
 export const GAME_IMAGES : readonly GameImage[] = [
     GameImage.PLAYER, GameImage.PLAYER_NORMALS, GameImage.ZOMBIE, GameImage.ZOMBIE_NORMALS, GameImage.ZOMBIE_EYES, GameImage.ZOMBIE_DEATH,
-    GameImage.TILES, GameImage.TILE_NORMALS,
+    GameImage.TILES, GameImage.TILE_NORMALS, GameImage.CROSSHAIR,
 ];
 
 export type ImageSizes = Readonly<Record<GameImage, ImageSize>>;
@@ -63,6 +64,7 @@ export function describeGameSprites(pictures : SpritePictures, sizes : ImageSize
     const death = sizes[GameImage.ZOMBIE_DEATH], deathUrl = url(GameImage.ZOMBIE_DEATH);
     pictures.describe(ZsTexture.ZOMBIE_DEATH, made(ZsArt.SHEET_WITH_WORKED_OUT_NORMALS, [deathUrl, death.width, death.height],
         sheetWithWorkedOutNormalsPicture(deathUrl, death.width, death.height)));
+    pictures.describe(ZsTexture.CROSSHAIR, wholeImage(url(GameImage.CROSSHAIR), sizes[GameImage.CROSSHAIR], NO_PLANE));
     pictures.describe(ZsTexture.FLASH_GLOW, made(ZsArt.FLASH_GLOW, [], flashGlowPicture()));
     for (let i = 0; i < LAMP_COLOURS.length; i++) {
         pictures.describe(ZsTexture.LAMP_LIT + i, made(ZsArt.LANTERN, [i, false], lanternPicture(i, false)));
