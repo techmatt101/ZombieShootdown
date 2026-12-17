@@ -12,7 +12,7 @@ import type { SpritePictures } from '../render/SpritePictures';
 
 const BLACK = rgb(0x000000);
 const UNSCALED = 1;
-const GREY : GreyLook = { weights: [0.299, 0.587, 0.114], shade: 1, backing: 0, tint: [0, 0, 0] };
+export const GREY : GreyLook = { weights: [0.299, 0.587, 0.114], shade: 1, backing: 0, tint: [0, 0, 0] };
 
 export enum ZsStep {
     LIGHT = 1,
