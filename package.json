@@ -18,8 +18,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src assembly",
+    "check:asc": "node tools/checkAsc.ts",
     "test": "as-test && vitest run",
-    "check": "tsc --noEmit && oxlint src assembly && as-test && vitest run"
+    "check": "tsc --noEmit && oxlint src assembly && node tools/checkAsc.ts && as-test && vitest run"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
