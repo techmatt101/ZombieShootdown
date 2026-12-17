@@ -4,7 +4,8 @@ import { GpuExecutor } from 'apparatus/client/render/gpu/GpuExecutor';
 import type { GreyLook } from 'apparatus/client/render/gpu/GreyLook';
 import { RendererLook } from 'apparatus/client/render/RendererLook';
 import { spriteResolution } from 'apparatus/client/render/resolution';
-import { GameShell, type ShellGame, type ShellView } from 'apparatus/client/shell/GameShell';
+import { GameShell, type ShellFloors, type ShellGame, type ShellHost, type ShellInput, type ShellView } from 'apparatus/client/shell/GameShell';
+import type { FrameCore } from 'apparatus/contract/frame/FrameCore';
 import { HdrLighting, type HdrLightingOptions } from 'apparatus/lighting/client/HdrLighting';
 import type { PlaneSource } from 'apparatus/client/render/Texture';
 import type { EngineHost } from './EngineHost';
@@ -41,15 +42,15 @@ export const LIGHTING_TASTE : HdrLightingOptions = {
     mostLights: 96,
 };
 
-export type ZsShell = GameShell<ZsFrame, EngineHost, ZsInput>;
-
-export interface ZsShellParts {
-    readonly shell : ZsShell;
+export interface ZsShellPartsOf<F extends FrameCore, H extends ShellHost<I, F>, I extends ShellInput, L> {
+    readonly shell : GameShell<F, H, I, L>;
     readonly lighting : HdrLighting;
     readonly painter : () => WorkerPainter;
     readonly stopPainter : () => void;
     readonly executor : () => GpuExecutor;
 }
+
+export type ZsShellParts = ZsShellPartsOf<ZsFrame, EngineHost, ZsInput, unknown>;
 
 function fixedView(canvas : HTMLCanvasElement) : ShellView {
     const size = { width: canvas.width, height: canvas.height };
@@ -67,8 +68,9 @@ function blackBackground() {
     return look;
 }
 
-export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePictures,
-    game : ShellGame<ZsFrame, ZsInput>, falloff : PlaneSource, images : readonly string[], onGpuGone : () => void) : Promise<ZsShellParts | null> {
+export async function openZsShell<F extends FrameCore, H extends ShellHost<I, F>, I extends ShellInput, L>(
+    canvas : HTMLCanvasElement, sprites : SpritePictures, game : ShellGame<F, I>, falloff : PlaneSource, images : readonly string[], onGpuGone : () => void,
+    floors? : (painter : () => WorkerPainter) => ShellFloors<H, L>) : Promise<ZsShellPartsOf<F, H, I, L> | null> {
     const lighting = new HdrLighting(LIGHTING_TASTE, falloff, { lightStep: ZsStep.LIGHT, compositeStep: ZsStep.COMPOSITE, litLook: ZsLook.LIT, inSightLook: ZsLook.IN_SIGHT });
     let painter : WorkerPainter | null = null;
     let executor : GpuExecutor | null = null;
@@ -80,7 +82,7 @@ export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePi
         if (executor === null) throw new Error('The executor is made once the host is attached');
         return executor;
     };
-    const shell = await GameShell.open<ZsFrame, EngineHost, ZsInput, unknown>(canvas, {
+    const shell = await GameShell.open<F, H, I, L>(canvas, {
         sprites,
         painter: paintWorker,
         grey: GREY,
@@ -89,6 +91,7 @@ export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePi
         look: blackBackground(),
         onGpuGone,
         waitsForPictures: true,
+        floors: floors?.(paintWorker),
         executor: (gpu) => {
             executor = new GpuExecutor(gpu, GREY);
             lighting.install(executor);

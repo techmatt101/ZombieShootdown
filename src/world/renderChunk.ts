@@ -23,6 +23,20 @@ export function renderChunk(chunk : ChunkTiles, atlas : TileAtlas) : RenderedChu
 
 function paintTiles(chunk : ChunkTiles, atlasTurnedBy : (quarterTurns : number) => CanvasImageSource) : ImageBitmap {
     const canvas = new OffscreenCanvas(CHUNK_SIZE, CHUNK_SIZE);
+    paintChunkTiles(canvas, chunk, atlasTurnedBy);
+    return canvas.transferToImageBitmap();
+}
+
+export function paintChunkColours(canvas : OffscreenCanvas, chunk : ChunkTiles, atlas : TileAtlas) {
+    paintChunkTiles(canvas, chunk, () => atlas.colours);
+}
+
+export function paintChunkNormals(canvas : OffscreenCanvas, chunk : ChunkTiles, atlas : TileAtlas) {
+    const turnedNormals = atlas.turnedNormals;
+    paintChunkTiles(canvas, chunk, (quarterTurns) => turnedNormals[quarterTurns]);
+}
+
+function paintChunkTiles(canvas : OffscreenCanvas, chunk : ChunkTiles, atlasTurnedBy : (quarterTurns : number) => CanvasImageSource) {
     const ctx = canvas.getContext('2d');
     if (ctx === null) {
         throw new Error('OffscreenCanvas 2D context is not supported');
@@ -50,6 +64,4 @@ function paintTiles(chunk : ChunkTiles, atlasTurnedBy : (quarterTurns : number) 
             }
         }
     }
-
-    return canvas.transferToImageBitmap();
 }

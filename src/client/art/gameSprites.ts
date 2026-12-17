@@ -60,12 +60,12 @@ function made(art : ZsArt, args : PlainValue[], texture : Texture) : DescribedPi
     return { texture, request: pictureRequest(art, args) };
 }
 
-function register(pictures : SpritePictures, engine : Engine, id : number, described : DescribedPicture, hasNormals : boolean) {
+function register(pictures : SpritePictures, engine : Engine | null, id : number, described : DescribedPicture, hasNormals : boolean) {
     pictures.describe(id, described);
-    engine.registerTexture(id, described.texture.width, described.texture.height, hasNormals);
+    engine?.registerTexture(id, described.texture.width, described.texture.height, hasNormals);
 }
 
-export function describeGameSprites(pictures : SpritePictures, engine : Engine, sizes : ImageSizes) {
+export function describeGameSprites(pictures : SpritePictures, engine : Engine | null, sizes : ImageSizes) {
     const url = imageUrl;
     register(pictures, engine, TEXTURE_PLAYER, wholeImage(url(GameImage.PLAYER), sizes[GameImage.PLAYER], url(GameImage.PLAYER_NORMALS)), true);
     register(pictures, engine, TEXTURE_ZOMBIE, wholeImage(url(GameImage.ZOMBIE), sizes[GameImage.ZOMBIE], url(GameImage.ZOMBIE_NORMALS)), true);
@@ -93,7 +93,7 @@ export function describeGameSprites(pictures : SpritePictures, engine : Engine, 
             }
         }
     }
-    for (let slot = 0; slot < MAX_CHUNKS; slot++) {
+    for (let slot = 0; slot < MAX_CHUNKS && engine !== null; slot++) {
         engine.registerTexture(chunkTextureId(slot), CHUNK_PIXELS, CHUNK_PIXELS, true);
     }
 }

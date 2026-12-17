@@ -30,6 +30,7 @@ import { SpritePictures } from './render/SpritePictures';
 import { EngineHost } from './shell/EngineHost';
 import { ZsControls, ZsInput } from './shell/ZsInput';
 import { openZsShell, type ZsShellParts } from './shell/zsShell';
+import type { ZsFrame } from './render/ZsFrame';
 
 const EVENT_TYPE = 0;
 const EVENT_A = 1;
@@ -86,7 +87,7 @@ export class Game {
 
         this.levelSetupTasks = new TaskCollection('Level Setup')
             .add('Renderer', async () => {
-                const parts = await openZsShell(this.canvas.element, this.pictures, {
+                const parts = await openZsShell<ZsFrame, EngineHost, ZsInput, unknown>(this.canvas.element, this.pictures, {
                     inputRead: () => this.#inputRead(),
                     update: (dt) => this.#updateUi(dt),
                     beforePaint: () => this.perf.begin('render'),
@@ -136,6 +137,10 @@ export class Game {
     get isDrawnWhole() {
         const parts = this.#parts;
         return parts !== null && this.#framePainter !== null && parts.executor().counts.skipped === 0 && parts.painter().waiting === 0;
+    }
+
+    get hitches() {
+        return this.#parts?.shell.hitches ?? null;
     }
 
     get #shellParts() : ZsShellParts {

@@ -12,6 +12,7 @@ import { SpritePictures } from './render/SpritePictures';
 import { EngineHost } from './shell/EngineHost';
 import { ZsInput } from './shell/ZsInput';
 import { openZsShell, type ZsShellParts } from './shell/zsShell';
+import type { ZsFrame } from './render/ZsFrame';
 
 const UNLIT = false;
 const WORLD_LAYER = 0;
@@ -53,7 +54,7 @@ export class BunnyTesterGame {
     async load() {
         const image = this.bunnyTest.image;
         await image.decode();
-        const parts = await openZsShell(this.canvas.element, this.pictures, {}, await loadImage('vision'), [image.src], () => this.dispose());
+        const parts = await openZsShell<ZsFrame, EngineHost, ZsInput, unknown>(this.canvas.element, this.pictures, {}, await loadImage('vision'), [image.src], () => this.dispose());
         if (parts === null) throw new Error('WebGPU is not supported');
         this.#parts = parts;
         describeBunny(this.pictures, this.engine, image.src, image);

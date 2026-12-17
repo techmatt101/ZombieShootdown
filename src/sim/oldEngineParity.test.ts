@@ -21,7 +21,7 @@ const DT = 0.166;
 const FIRST_CHUNK_TEXTURE = 64;
 const STEPS = Number(process.env.PARITY_STEPS ?? 600);
 
-interface Seen { texture : number; x : number; y : number; r : number }
+interface Seen { texture : number; x : number; y : number; r : number; left : number; top : number; width : number; height : number; alpha : number }
 
 function oldSprites(engine : Engine) : Seen[] {
     const frame = engine.readFrame();
@@ -32,7 +32,7 @@ function oldSprites(engine : Engine) : Seen[] {
         if (texture >= FIRST_CHUNK_TEXTURE) continue;
         for (let s = first; s < first + count; s++) {
             const o = frame.spriteOffset + s * FLOATS_PER_SPRITE;
-            out.push({ texture, x: frame.f32[o], y: frame.f32[o + 1], r: frame.f32[o + 2] });
+            out.push({ texture, x: frame.f32[o], y: frame.f32[o + 1], r: frame.f32[o + 2], left: frame.f32[o + 4], top: frame.f32[o + 5], width: frame.f32[o + 6], height: frame.f32[o + 7], alpha: frame.f32[o + 15] });
         }
     }
     return out;
@@ -66,7 +66,8 @@ function newSprites(game : ZsGame, builder : ZsSpriteBuilder) : Seen[] {
     for (let i = 0; i < record.count; i++) {
         const o = i * FLOATS_PER_ZS_SPRITE;
         const sprite = record.numbers[o + ZsSpriteAt.SPRITE];
-        out.push({ texture: sprite === 0 ? -1 : textureOfSprite(sprite), x: record.numbers[o], y: record.numbers[o + 1], r: record.numbers[o + 2] });
+        out.push({ texture: sprite === 0 ? -1 : textureOfSprite(sprite), x: record.numbers[o], y: record.numbers[o + 1], r: record.numbers[o + 2],
+            left: record.numbers[o + ZsSpriteAt.LEFT], top: record.numbers[o + ZsSpriteAt.TOP], width: record.numbers[o + ZsSpriteAt.WIDTH], height: record.numbers[o + ZsSpriteAt.HEIGHT], alpha: record.numbers[o + ZsSpriteAt.ALPHA] });
     }
     return out;
 }
@@ -121,7 +122,8 @@ describe('the new sim against the old engine', () => {
             let worst = a.length === b.length ? 0 : Infinity;
             for (let i = 0; i < Math.min(a.length, b.length); i++) {
                 if (a[i].texture !== b[i].texture && !(a[i].texture === -1 && b[i].texture === -1)) worst = Math.max(worst, 1e9);
-                worst = Math.max(worst, Math.abs(a[i].x - b[i].x), Math.abs(a[i].y - b[i].y));
+                worst = Math.max(worst, Math.abs(a[i].x - b[i].x), Math.abs(a[i].y - b[i].y), Math.abs(a[i].r - b[i].r), Math.abs(a[i].left - b[i].left),
+                    Math.abs(a[i].top - b[i].top), Math.abs(a[i].width - b[i].width), Math.abs(a[i].height - b[i].height), Math.abs(a[i].alpha - b[i].alpha));
             }
             const summary = `${step} sprites ${a.length}/${b.length} worst ${worst.toFixed(4)} score ${engine.score}/${game.logic.score} wave ${engine.wave}/${game.logic.wave} hp ${engine.playerHealth}/${slotsOf(game.player).health!.value} lights ${record.lightCount} fans ${record.fanFloats} shadows ${record.shadowFloats} memory ${record.memoryCount}`;
             lines.push(summary);

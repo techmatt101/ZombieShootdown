@@ -1,15 +1,35 @@
-import type { Game } from '../Game';
 import type { IUI } from './IUI';
 import { GameMode, NearbyDoor } from '../../engine/Engine';
 import { InputAction } from '../../lib/controllers/InputAction';
+import type { InputState } from '../../lib/controllers/InputState';
+import type { SoundController } from '../../lib/controllers/SoundController';
+import type { Canvas } from '../../lib/Canvas';
+import type { IVector } from '../../lib/geometry/IVector';
 import { byId } from '../../lib/dom';
+
+export interface PlayedGame {
+    readonly engine : {
+        readonly score : number;
+        readonly wave : number;
+        readonly playerHealth : number;
+        readonly nearbyDoor : NearbyDoor;
+        readonly exports : { entityAt(x : number, y : number) : number; entityKind(id : number) : number };
+    };
+    readonly mode : GameMode;
+    readonly canvas : Canvas;
+    readonly camera : { screenToWorld(screen : IVector, out : IVector) : IVector; zoomBy(amount : number) : void };
+    readonly inputState : InputState;
+    readonly sound : SoundController;
+    readonly loop : { start() : void; pause() : void };
+    readonly signal : AbortSignal;
+}
 
 const ZOOM_SPEED = 0.1;
 const NOTHING_SELECTED = -1;
 const ENTITY_KINDS = ['None', 'Player', 'Torch', 'Gun', 'Bullet', 'Muzzle Flash', 'Zombie', 'Dead Zombie', 'Lamp', 'Wall Light', 'Door', 'Bunny'];
 
 export class GameInterface implements IUI {
-    #game : Game;
+    #game : PlayedGame;
     #paused = false;
     #lastHealth = 0;
     #overlayElement : HTMLElement;
@@ -17,7 +37,7 @@ export class GameInterface implements IUI {
     #clickedAt = { x: 0, y: 0 };
 
 
-    constructor(game : Game) {
+    constructor(game : PlayedGame) {
         this.#game = game;
         this.#overlayElement = byId('overlay');
         this.#overlayElement.hidden = true;

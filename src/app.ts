@@ -1,6 +1,7 @@
 import 'apparatus/dialect/prelude';
 import './styles/style.css';
 import { describeOnly } from 'apparatus/client/render/spriteCache';
+import { ApparatusGame } from './client/apparatus/ApparatusGame';
 import { BunnyTesterGame } from './client/BunnyTesterGame';
 import { DebugTool } from './client/DebugTool';
 import { InterfaceController } from './client/InterfaceController';
@@ -8,17 +9,21 @@ import { Game } from './client/Game';
 import { Config } from './config';
 import { GameMode, loadEngine } from './engine/Engine';
 import { byId } from './lib/dom';
+import type { ZsMode } from './contract/game/ZsMode';
+import { LocalZsSim } from './client/sim/LocalZsSim';
+import type { ZsSim } from './client/sim/ZsSim';
+import { WasmZsSim, loadSimExports } from './client/sim/WasmZsSim';
 
 declare global {
     interface Window {
-        game? : Game | BunnyTesterGame;
+        game? : Game | ApparatusGame | BunnyTesterGame;
         debug? : DebugTool;
     }
 }
 
 export let ui! : InterfaceController;
 
-let currentGame : Game | BunnyTesterGame | null = null;
+let currentGame : Game | ApparatusGame | BunnyTesterGame | null = null;
 let restartCurrentGame : (() => void) | null = null;
 
 describeOnly();
@@ -38,7 +43,7 @@ function worldSeed() {
     return seedParam === null ? Math.floor(Math.random() * 2 ** 32) : Number(seedParam) >>> 0;
 }
 
-function replaceCurrentGame(game : Game | BunnyTesterGame | null) {
+function replaceCurrentGame(game : Game | ApparatusGame | BunnyTesterGame | null) {
     currentGame?.dispose();
     currentGame = game;
     if (Config.debug) {
@@ -47,11 +52,39 @@ function replaceCurrentGame(game : Game | BunnyTesterGame | null) {
     }
 }
 
+enum SimChoice {
+    OLD_ENGINE = 'engine',
+    APPARATUS = 'apparatus',
+    APPARATUS_AS_TYPESCRIPT = 'apparatus-ts',
+}
+
+function simChoice() : SimChoice {
+    const sim = new URLSearchParams(location.search).get('sim');
+    if (sim === SimChoice.APPARATUS) return SimChoice.APPARATUS;
+    if (sim === SimChoice.APPARATUS_AS_TYPESCRIPT) return SimChoice.APPARATUS_AS_TYPESCRIPT;
+    return SimChoice.OLD_ENGINE;
+}
+
+async function wasmSim(seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) : Promise<ZsSim> {
+    return new WasmZsSim(await loadSimExports(), seed, mode, screenCentreX, screenCentreY);
+}
+
+function localSim(seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) : Promise<ZsSim> {
+    return Promise.resolve(new LocalZsSim(seed, mode, screenCentreX, screenCentreY));
+}
+
 function startGame(mode : GameMode) {
     const overlay = byId('overlay');
     overlay.textContent = 'Loading...';
     overlay.hidden = false;
     restartCurrentGame = () => startGame(mode);
+    const choice = simChoice();
+    if (choice !== SimChoice.OLD_ENGINE) {
+        const game = new ApparatusGame(choice === SimChoice.APPARATUS ? wasmSim : localSim, worldSeed(), mode);
+        replaceCurrentGame(game);
+        game.load().catch((error : unknown) => showLoadFailure(overlay, error));
+        return;
+    }
     loadEngine()
         .then((engine) => {
             const game = new Game(engine, worldSeed(), mode);

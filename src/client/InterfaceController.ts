@@ -1,5 +1,4 @@
-import type { Game } from './Game';
-import { GameInterface } from './interfaces/GameInterface';
+import { GameInterface, type PlayedGame } from './interfaces/GameInterface';
 import { GameOverInterface, type GameOverActions, type GameResult } from './interfaces/GameOverInterface';
 import type { IUI } from './interfaces/IUI';
 import { MenuInterface, type MenuActions } from './interfaces/MenuInterface';
@@ -17,7 +16,7 @@ export class InterfaceController implements IUpdate {
         this.#ui = this.#menu;
     }
 
-    loaded(game : Game) {
+    loaded(game : PlayedGame) {
         this.#ui = new GameInterface(game);
     }
 

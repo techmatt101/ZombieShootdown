@@ -17,6 +17,7 @@ export enum ZsArt {
     DOOR = 'zs-door',
     FLASH_GLOW = 'zs-flash-glow',
     SHEET_WITH_WORKED_OUT_NORMALS = 'zs-sheet-with-worked-out-normals',
+    FLOOR = 'zs-floor',
 }
 
 const WHOLE_GLASS = 1;
@@ -43,7 +44,7 @@ function glassBrightness(isBroken : boolean) {
     return isBroken ? BROKEN_GLASS_BRIGHTNESS : WHOLE_GLASS;
 }
 
-function atlasOf(tilesUrl : string, tileNormalsUrl : string) : TileAtlas {
+export function atlasOf(tilesUrl : string, tileNormalsUrl : string) : TileAtlas {
     const key = `${tilesUrl} ${tileNormalsUrl}`;
     let atlas = atlases.get(key);
     if (atlas === undefined) {

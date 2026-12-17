@@ -1,3 +1,4 @@
+import { CameraPose } from 'apparatus/contract/frame/CameraPose';
 import { FrameCore } from 'apparatus/contract/frame/FrameCore';
 import { LightFrameRecord } from 'apparatus/lighting/contract/LightFrameRecord';
 import { ZsHudAt } from '../../contract/frame/ZsHud';
@@ -9,6 +10,7 @@ export class ZsSimFrame extends FrameCore {
     floorCount = 0;
     hud : Float64Array<ArrayBufferLike> = new Float64Array(ZsHudAt.COUNT);
     light = new LightFrameRecord();
+    readonly inputPose = new CameraPose();
 
     show(dt : number) {
         this.dt = dt;
@@ -26,5 +28,18 @@ export class ZsSimFrame extends FrameCore {
         camera.hasTarget = hud[ZsHudAt.HAS_TARGET] !== 0;
         camera.targetX = hud[ZsHudAt.TARGET_X];
         camera.targetY = hud[ZsHudAt.TARGET_Y];
+        const pose = this.inputPose;
+        pose.x = camera.x;
+        pose.y = camera.y;
+        pose.zoom = camera.zoom;
+        pose.left = hud[ZsHudAt.VIEW_LEFT];
+        pose.top = hud[ZsHudAt.VIEW_TOP];
+        pose.right = camera.right;
+        pose.bottom = camera.bottom;
+        pose.screenCentreX = camera.screenCentreX;
+        pose.screenCentreY = camera.screenCentreY;
+        pose.hasTarget = camera.hasTarget;
+        pose.targetX = camera.targetX;
+        pose.targetY = camera.targetY;
     }
 }
