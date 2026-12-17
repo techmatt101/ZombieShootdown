@@ -1,4 +1,5 @@
-import instantiateEngine from './wasm/engine.wasm?init';
+import { wasmUrl } from 'virtual:zs-engine-wasm';
+import { instantiateWasm } from '../core/wasmModule';
 import { emptyFrame, type FrameData } from '../core/render/gpu/FrameData';
 
 export enum GameMode {
@@ -113,7 +114,7 @@ const imports = {
 };
 
 export async function loadEngine() : Promise<Engine> {
-    const instance = await instantiateEngine(imports);
+    const instance = await instantiateWasm(wasmUrl, imports);
     return new Engine(instance.exports as unknown as EngineExports);
 }
 

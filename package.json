@@ -13,17 +13,17 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "pnpm build:wasm && vite",
-    "build": "pnpm build:wasm && tsc --noEmit && vite build",
-    "build:wasm": "asc assembly/worldgen.ts --config asconfig.json --target release --runtime stub --outFile src/world/wasm/generateChunk.wasm && asc assembly/engine.ts --config asconfig.json --target release --runtime incremental --outFile src/engine/wasm/engine.wasm",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src assembly",
-    "test": "pnpm build:wasm && as-test && vitest run",
-    "check": "pnpm build:wasm && tsc --noEmit && oxlint src assembly && as-test && vitest run"
+    "test": "as-test && vitest run",
+    "check": "tsc --noEmit && oxlint src assembly && as-test && vitest run"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
+    "apparatus": "link:../apparatus",
     "assemblyscript": "^0.28.20",
     "assemblyscript-unittest-framework": "^2.1.4",
     "oxlint": "^1.93.0",

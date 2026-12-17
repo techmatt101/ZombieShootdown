@@ -44,13 +44,12 @@ The dark matters. You only see what your torch and the room lights reach. Zombie
 
 ## Development
 
-Requires Node 22.12+ and [pnpm](https://pnpm.io).
+Requires Node 22.12+, [pnpm](https://pnpm.io), and the apparatus engine checked out beside this folder (`../apparatus`, linked as a dev dependency: its asc build makes both wasm modules).
 
 ```sh
 pnpm install
-pnpm dev          # build the wasm, then the dev server with hot reload
-pnpm build        # build the wasm, typecheck, production build to dist/
-pnpm build:wasm   # compile assembly/ to src/engine/wasm and src/world/wasm
+pnpm dev          # the dev server with hot reload (ZS_WASM_OPTIMIZE=3 for the shipped wasm)
+pnpm build        # typecheck, production build to dist/
 pnpm preview      # serve the production build
 pnpm test         # engine tests (AssemblyScript) then shell tests (vitest)
 pnpm lint         # oxlint over src/ and assembly/

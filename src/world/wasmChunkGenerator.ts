@@ -1,5 +1,6 @@
 import { CHUNK_TILES } from './constants';
-import instantiateGenerator from './wasm/generateChunk.wasm?init';
+import { wasmUrl } from 'virtual:zs-worldgen-wasm';
+import { instantiateWasm } from '../core/wasmModule';
 
 export interface ChunkTiles {
     tiles : Uint8Array;
@@ -28,7 +29,7 @@ const imports = {
 };
 
 export async function loadChunkTileGenerator() : Promise<ChunkTileGenerator> {
-    const instance = await instantiateGenerator(imports);
+    const instance = await instantiateWasm(wasmUrl, imports);
     const wasm = instance.exports as unknown as ChunkGeneratorExports;
     let buffer : ArrayBuffer | null = null;
     const chunk : ChunkTiles = { tiles: new Uint8Array(0), wallDirections: new Uint8Array(0), floorRotations: new Uint8Array(0) };

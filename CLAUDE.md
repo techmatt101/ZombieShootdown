@@ -5,16 +5,15 @@
 ## Commands
 
 ```sh
-pnpm dev          # build the wasm, then the dev server; ?dev boots the endless dev level, ?seed=<n> fixes the world seed
-pnpm build        # build the wasm, typecheck, production build
-pnpm build:wasm   # assembly/engine.ts -> src/engine/wasm/engine.wasm, assembly/worldgen.ts -> src/world/wasm/generateChunk.wasm
+pnpm dev          # the dev server (wasm built by the engine's plugin, unoptimised unless ZS_WASM_OPTIMIZE=3); ?dev boots the endless dev level, ?seed=<n> fixes the world seed
+pnpm build        # typecheck, production build (the wasm built optimised and emitted as assets)
 pnpm typecheck
 pnpm lint         # oxlint over src/ and assembly/ (rules in .oxlintrc.json)
 pnpm test         # AssemblyScript engine tests (as-test), then vitest shell tests
-pnpm check        # wasm build + typecheck + lint + all tests; run before committing
+pnpm check        # typecheck + lint + all tests; run before committing
 ```
 
-The `.wasm` outputs are gitignored and rebuilt by every script above.
+Both wasm modules are built by the engine's asc build (`apparatus`, linked from `../apparatus`): `wasmBuilds.ts` says how (asc's own Math, `incremental`/`stub` runtime, no bindings, `noAssert`, level 3), `vite.config.ts` hands them to the page and the chunk worker as `virtual:zs-engine-wasm` / `virtual:zs-worldgen-wasm` (`wasmUrl`), and under vitest `src/testing/engineWasm.ts` / `worldgenWasm.ts` build them instead. Builds are kept in the system's temporary folder by a hash of their sources. There is no `asconfig.json`: as-test takes `--noAssert` from `as-test.config.js`.
 
 Press `` ` `` (backtick, or gamepad Back/View) in game to toggle the debug view; `debug: true` in `src/config.ts` starts it on and exposes `window.game` / `window.debug` (`DebugTool`: `noClip()`, `entityAt(x, y)`, `takeControl(id)`). The debug view shows the perf overlay (fps, update/render ms, chunks, entities, collision pairs, draw calls, light points), collision shapes, each light's rays and outline (cyan for sight, orange otherwise) and each zombie's view cone.
 
@@ -94,7 +93,7 @@ Write all code to be as fast as possible. The game loop runs every frame, so per
   - `fakeGpu()` records render passes, pipelines and draws; call `stubGpuGlobals()` first.
   - `FixedCamera` is a `ViewCamera`; `recordingContext()` records 2D canvas calls; `FakeOffscreenCanvas` stands in for `OffscreenCanvas`; `fakeTileAtlas()`.
   - Tests run in Node with no DOM: stub browser globals per test with `vi.stubGlobal`, mock image loading with `vi.mock('…/lib/assets', …)`.
-  - `src/engine/Engine.test.ts` loads the real `engine.wasm` (Vite `?init`) as an end-to-end check of the boundary.
+  - `src/engine/Engine.test.ts` loads the real `engine.wasm` (built by `src/testing/engineWasm.ts`) as an end-to-end check of the boundary.
 
 ## Language notes
 
@@ -122,7 +121,7 @@ Write all code to be as fast as possible. The game loop runs every frame, so per
 ### Shell (`src/`)
 
 - `engine/`:
-  - `Engine.ts`: loads `engine.wasm` (Vite `?init`), wraps exports, input and events, and `readFrame()` returning a reused `FrameData` (pointers turned into view offsets). Each game gets a fresh instance, so restarts start clean.
+  - `Engine.ts`: loads `engine.wasm` (`virtual:zs-engine-wasm`, compiled once by `core/wasmModule.ts`), wraps exports, input and events, and `readFrame()` returning a reused `FrameData` (pointers turned into view offsets). Each game gets a fresh instance, so restarts start clean.
   - `TextureRegistry.ts`: texture id → image and normal map, plus `loadGameTextures` (sprite sheets, generated normal maps, and the code-drawn flash glow, lanterns, sconces and doors in `sprites/`), registering sheet sizes with the engine.
   - `ChunkBitmaps.ts`: on `CHUNK_LOADED` asks the worker (`workers/worldgen.ts`, running `assembly/worldgen.ts`) to paint the chunk's colour and normal-map bitmaps (`world/renderChunk.ts`); registers them under the slot's texture id only if the engine confirms the slot still holds that chunk; releases them on `CHUNK_UNLOADED`.
   - `EngineCamera.ts`: the engine's camera as a `ViewCamera` for input, the crosshair and the debug view.

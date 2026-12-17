@@ -11,6 +11,9 @@ importers:
       '@webgpu/types':
         specifier: ^0.1.74
         version: 0.1.74
+      apparatus:
+        specifier: link:../apparatus
+        version: link:../apparatus
       assemblyscript:
         specifier: ^0.28.20
         version: 0.28.20
