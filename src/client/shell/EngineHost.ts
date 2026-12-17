@@ -17,9 +17,11 @@ export class EngineHost implements ShellHost<ZsInput, ZsFrame> {
     readonly #frame = new ZsFrame();
     readonly #noChunkEvents = new ChunkEventLog();
     readonly #around : StepAround;
+    #ahead : number[];
 
-    constructor(engine : Engine, around : StepAround) {
+    constructor(engine : Engine, ahead : readonly number[], around : StepAround) {
         this.#engine = engine;
+        this.#ahead = [...ahead];
         this.#around = around;
     }
 
@@ -39,7 +41,9 @@ export class EngineHost implements ShellHost<ZsInput, ZsFrame> {
     }
 
     spritesAhead() : number[] {
-        return NOTHING_AHEAD;
+        const ahead = this.#ahead;
+        this.#ahead = NOTHING_AHEAD;
+        return ahead;
     }
 
     chunkEvents() : ChunkEventLog {

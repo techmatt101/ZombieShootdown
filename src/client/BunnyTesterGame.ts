@@ -60,11 +60,11 @@ export class BunnyTesterGame {
         this.engine.start(0, GameMode.BUNNIES, this.canvas.center.x, this.canvas.center.y);
         const shell = parts.shell;
         const around = { beforeStep: (dt : number) => this.bunnyTest.update(dt), stepped: () => {} };
-        shell.attach(new EngineHost(this.engine, around), new ShellInputHandler(new ZsInput(), shell.signal));
+        shell.attach(new EngineHost(this.engine, this.pictures.describedIds(), around), new ShellInputHandler(new ZsInput(), shell.signal));
         const painter = this.#framePainter = new FramePainter(parts.lighting, this.pictures, new EngineLightFrame(new MaskPictures(this.engine.exports.memorySize(), parts.executor())));
         painter.isLit = UNLIT;
         shell.renderer.addWorldDrawing(WORLD_LAYER, painter);
-        await parts.whenPicturesReady(this.pictures.describedTextures());
+        await shell.picturesIn;
         this.bunnyTest.start();
         shell.loop.start();
     }

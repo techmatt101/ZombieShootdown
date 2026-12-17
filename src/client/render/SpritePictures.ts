@@ -55,11 +55,7 @@ export class SpritePictures implements TextureLookup {
         return sprite < 0 ? null : this.#requests[sprite];
     }
 
-    describedTextures() : Texture[] {
-        const textures : Texture[] = [];
-        for (let i = 0; i < this.#described.length; i++) {
-            textures.push(this.#textures[this.#described[i]]!);
-        }
-        return textures;
+    describedIds() : readonly number[] {
+        return this.#described;
     }
 }

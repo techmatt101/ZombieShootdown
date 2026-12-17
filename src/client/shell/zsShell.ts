@@ -6,8 +6,7 @@ import { RendererLook } from 'apparatus/client/render/RendererLook';
 import { spriteResolution } from 'apparatus/client/render/resolution';
 import { GameShell, type ShellGame, type ShellView } from 'apparatus/client/shell/GameShell';
 import { HdrLighting, type HdrLightingOptions } from 'apparatus/lighting/client/HdrLighting';
-import type { PictureGate } from 'apparatus/client/render/PictureGate';
-import type { PlaneSource, Texture } from 'apparatus/client/render/Texture';
+import type { PlaneSource } from 'apparatus/client/render/Texture';
 import type { EngineHost } from './EngineHost';
 import type { ZsInput } from './ZsInput';
 import type { SpritePictures } from '../render/SpritePictures';
@@ -49,7 +48,6 @@ export interface ZsShellParts {
     readonly lighting : HdrLighting;
     readonly painter : () => WorkerPainter;
     readonly stopPainter : () => void;
-    readonly whenPicturesReady : (pictures : readonly Texture[]) => Promise<void>;
     readonly executor : () => GpuExecutor;
 }
 
@@ -63,14 +61,6 @@ function fixedView(canvas : HTMLCanvasElement) : ShellView {
     };
 }
 
-function areAllReady(gate : PictureGate, pictures : readonly Texture[]) {
-    let isReady = true;
-    for (let i = 0; i < pictures.length; i++) {
-        isReady = gate.isReady(pictures[i]) && isReady;
-    }
-    return isReady;
-}
-
 function blackBackground() {
     const look = new RendererLook();
     look.background = BLACK;
@@ -81,29 +71,14 @@ export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePi
     game : ShellGame<ZsFrame, ZsInput>, falloff : PlaneSource, images : readonly string[], onGpuGone : () => void) : Promise<ZsShellParts | null> {
     const lighting = new HdrLighting(LIGHTING_TASTE, falloff, { lightStep: ZsStep.LIGHT, compositeStep: ZsStep.COMPOSITE, litLook: ZsLook.LIT, inSightLook: ZsLook.IN_SIGHT });
     let painter : WorkerPainter | null = null;
-    let worker : Worker | null = null;
     let executor : GpuExecutor | null = null;
     const paintWorker = () => {
-        if (painter === null) {
-            worker = new Worker(new URL('../../workers/paint.ts', import.meta.url), { type: 'module' });
-            painter = new WorkerPainter(worker, spriteResolution(), null, undefined, images);
-        }
+        painter ??= new WorkerPainter(new Worker(new URL('../../workers/paint.ts', import.meta.url), { type: 'module' }), spriteResolution(), null, undefined, images);
         return painter;
     };
     const madeExecutor = () => {
         if (executor === null) throw new Error('The executor is made once the host is attached');
         return executor;
-    };
-    const heardFromPainter = () => new Promise<void>((heard) => {
-        paintWorker();
-        worker?.addEventListener('message', () => heard(), { once: true });
-    });
-    const whenPicturesReady = async (pictures : readonly Texture[]) => {
-        const gate = madeExecutor().pictures;
-        while (!areAllReady(gate, pictures)) {
-            if (paintWorker().error !== null) throw new Error(`The pictures could not be painted: ${paintWorker().error}`);
-            await heardFromPainter();
-        }
     };
     const shell = await GameShell.open<ZsFrame, EngineHost, ZsInput, unknown>(canvas, {
         sprites,
@@ -113,6 +88,7 @@ export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePi
         game,
         look: blackBackground(),
         onGpuGone,
+        waitsForPictures: true,
         executor: (gpu) => {
             executor = new GpuExecutor(gpu, GREY);
             lighting.install(executor);
@@ -125,7 +101,6 @@ export async function openZsShell(canvas : HTMLCanvasElement, sprites : SpritePi
         lighting,
         painter: paintWorker,
         stopPainter: () => painter?.stop(),
-        whenPicturesReady,
         executor: madeExecutor,
     };
 }

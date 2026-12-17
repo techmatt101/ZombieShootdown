@@ -113,7 +113,7 @@ export class Game {
                 this.camera.refresh();
                 this.#attach();
                 this.#handleEvents();
-                await Promise.all([this.chunkBitmaps.whenIdle(), this.#shellParts.whenPicturesReady(this.pictures.describedTextures())]);
+                await Promise.all([this.chunkBitmaps.whenIdle(), this.#shellParts.shell.picturesIn]);
             });
     }
 
@@ -149,7 +149,7 @@ export class Game {
         const shell = parts.shell;
         const input = new ShellInputHandler(new ZsInput(), shell.signal);
         input.loadController(new ZsControls(this.input));
-        shell.attach(new EngineHost(this.engine, { beforeStep: () => {}, stepped: () => this.#stepped() }), input);
+        shell.attach(new EngineHost(this.engine, this.pictures.describedIds(), { beforeStep: () => {}, stepped: () => this.#stepped() }), input);
         input.load();
         const executor = parts.executor();
         const masks = this.#masks = new MaskPictures(this.engine.exports.memorySize(), executor);

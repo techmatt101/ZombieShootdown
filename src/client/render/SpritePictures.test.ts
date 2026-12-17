@@ -33,12 +33,11 @@ describe('SpritePictures', () => {
         expect([...(white as DataPicture).pixels]).toEqual([255, 255, 255, 255]);
     });
 
-    it('lists every described texture, for waiting on them all', () => {
+    it('lists every described id, for the shell to wait on', () => {
         const pictures = new SpritePictures();
-        const first = described(), second = described();
-        pictures.describe(1, first);
-        pictures.describe(5, second);
-        expect(pictures.describedTextures()).toEqual([first.texture, second.texture]);
+        pictures.describe(1, described());
+        pictures.describe(5, described());
+        expect(pictures.describedIds()).toEqual([1, 5]);
         expect(pictures.texture(NO_TEXTURE)).toBeNull();
     });
 });

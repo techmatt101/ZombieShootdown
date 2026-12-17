@@ -21,7 +21,7 @@ class RecordingEngine {
 describe('EngineHost', () => {
     it('steps the engine between what the game does around each step', () => {
         const engine = new RecordingEngine();
-        const host = new EngineHost(engine as unknown as Engine, {
+        const host = new EngineHost(engine as unknown as Engine, [], {
             beforeStep: (dt) => engine.calls.push(`before ${dt}`),
             stepped: () => engine.calls.push('stepped'),
         });
@@ -31,12 +31,18 @@ describe('EngineHost', () => {
 
     it('shows the frame the engine builds, its camera in whole pixels of the view', () => {
         const engine = new RecordingEngine();
-        const host = new EngineHost(engine as unknown as Engine, { beforeStep: () => {}, stepped: () => {} });
+        const host = new EngineHost(engine as unknown as Engine, [], { beforeStep: () => {}, stepped: () => {} });
         const frame = host.frame(0.5);
         expect(frame.data).toBe(engine.data);
         expect(frame.dt).toBe(0.5);
         expect([frame.camera.left, frame.camera.top, frame.camera.zoom]).toEqual([-40, 20, 2]);
         expect(host.frame(0)).toBe(frame);
+        expect(host.spritesAhead()).toEqual([]);
+    });
+
+    it('says every sprite ahead once, for the shell to wait for as it attaches', () => {
+        const host = new EngineHost(new RecordingEngine() as unknown as Engine, [3, 7], { beforeStep: () => {}, stepped: () => {} });
+        expect(host.spritesAhead()).toEqual([3, 7]);
         expect(host.spritesAhead()).toEqual([]);
         expect(host.isPaused()).toBe(false);
     });
