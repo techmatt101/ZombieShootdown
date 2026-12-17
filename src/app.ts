@@ -1,4 +1,6 @@
+import 'apparatus/dialect/prelude';
 import './styles/style.css';
+import { describeOnly } from 'apparatus/client/render/spriteCache';
 import { BunnyTesterGame } from './client/BunnyTesterGame';
 import { DebugTool } from './client/DebugTool';
 import { InterfaceController } from './client/InterfaceController';
@@ -18,6 +20,8 @@ export let ui! : InterfaceController;
 
 let currentGame : Game | BunnyTesterGame | null = null;
 let restartCurrentGame : (() => void) | null = null;
+
+describeOnly();
 
 window.addEventListener('load', () => {
     ui = new InterfaceController({
@@ -39,7 +43,7 @@ function replaceCurrentGame(game : Game | BunnyTesterGame | null) {
     currentGame = game;
     if (Config.debug) {
         window.game = game ?? undefined;
-        window.debug = game instanceof Game ? new DebugTool(game.engine) : undefined;
+        window.debug = game instanceof Game ? new DebugTool(game.engine, game) : undefined;
     }
 }
 

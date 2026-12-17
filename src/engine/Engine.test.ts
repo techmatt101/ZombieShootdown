@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EngineEvent, EngineInput, GameMode, INTS_PER_EVENT, NearbyDoor, loadEngine, type Engine } from './Engine';
 import { EngineCamera } from './EngineCamera';
-import { FLOATS_PER_LIGHT, FLOATS_PER_SPRITE, INTS_PER_RUN } from '../core/render/gpu/FrameData';
+import { FLOATS_PER_LIGHT, FLOATS_PER_SPRITE, INTS_PER_RUN } from './FrameData';
 import { TEXTURE_PLAYER, chunkTextureId } from './textureIds';
 
 const SEED = 1234;
@@ -62,6 +62,16 @@ describe('Engine', () => {
         expect(camera.target.x).not.toBe(startX);
         engine.clearInput();
         expect(engine.f64[engine.exports.inputPointer() / 8]).toBe(0);
+    });
+
+    it('moves the player straight to a debug position, the camera following', async () => {
+        const engine = await startedEngine();
+        engine.exports.movePlayerTo(462, 120);
+        engine.step(FRAME);
+        const camera = new EngineCamera(engine);
+        camera.refresh();
+        expect(camera.target.x).toBeCloseTo(462, 6);
+        expect(camera.target.y).toBeCloseTo(120, 6);
     });
 
     it('shows the crosshair at the aim point once aiming away from the player', async () => {

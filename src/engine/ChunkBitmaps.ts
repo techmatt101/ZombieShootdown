@@ -1,35 +1,37 @@
+import { HeldPicture } from 'apparatus/client/render/draw/HeldPicture';
+import type { PlaneSource } from 'apparatus/client/render/Texture';
 import type { Engine } from './Engine';
-import type { TextureRegistry } from './TextureRegistry';
 import { chunkTextureId } from './textureIds';
 import type { WorldgenRequest, WorldgenResponse } from '../workers/worldgen';
 import type { TileAtlas } from '../world/tileAtlas';
-import type { TextureSource } from '../lib/Texture';
+import type { SpritePictures } from '../client/render/SpritePictures';
 
 const NORMALS_AS_STORED : ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
 
-export interface TextureOwner {
-    release(source : TextureSource) : void;
+export interface FloorHolder {
+    hold(picture : ImageBitmap, free : () => void, plane : PlaneSource) : HeldPicture;
+    letGo(picture : HeldPicture) : void;
 }
 
-function close(source : TextureSource | null) {
-    if (source !== null && 'close' in source) {
-        source.close();
-    }
+interface LoadedChunk {
+    cx : number;
+    cy : number;
 }
 
 export class ChunkBitmaps {
     #engine : Engine;
-    #registry : TextureRegistry;
-    #owner : TextureOwner;
+    #pictures : SpritePictures;
+    #holder : FloorHolder;
     #seed : number;
     #worker : Worker | null = null;
     #pending = 0;
     #idleWaiters : Array<() => void> = [];
+    #loaded = new Map<number, LoadedChunk>();
 
-    constructor(engine : Engine, registry : TextureRegistry, owner : TextureOwner, seed : number) {
+    constructor(engine : Engine, pictures : SpritePictures, holder : FloorHolder, seed : number) {
         this.#engine = engine;
-        this.#registry = registry;
-        this.#owner = owner;
+        this.#pictures = pictures;
+        this.#holder = holder;
         this.#seed = seed;
     }
 
@@ -54,19 +56,20 @@ export class ChunkBitmaps {
         const worker = this.#worker;
         if (worker === null) return;
         this.#pending++;
+        this.#loaded.set(slot, { cx, cy });
         const request : WorldgenRequest = { type: 'chunk', seed: this.#seed, slot, cx, cy };
         worker.postMessage(request);
     }
 
     release(slot : number) {
-        const { source, normals } = this.#registry.take(chunkTextureId(slot));
-        if (source !== null) {
-            this.#owner.release(source);
-            close(source);
-        }
-        if (normals !== null) {
-            this.#owner.release(normals);
-            close(normals);
+        this.#loaded.delete(slot);
+        this.#letGo(slot);
+    }
+
+    requestAllAgain() {
+        for (const [slot, chunk] of this.#loaded) {
+            this.#letGo(slot);
+            this.request(slot, chunk.cx, chunk.cy);
         }
     }
 
@@ -81,14 +84,24 @@ export class ChunkBitmaps {
         this.#pending = 0;
     }
 
+    #letGo(slot : number) {
+        const held = this.#pictures.letGo(chunkTextureId(slot));
+        if (held instanceof HeldPicture) {
+            this.#holder.letGo(held);
+        }
+    }
+
     #onRendered({ slot, cx, cy, bitmap, normals } : WorldgenResponse) {
         this.#pending = Math.max(0, this.#pending - 1);
         if (this.#engine.exports.chunkBitmapReady(slot, cx, cy) === 0) {
             bitmap.close();
             normals.close();
         } else {
-            this.release(slot);
-            this.#registry.set(chunkTextureId(slot), bitmap, normals);
+            this.#letGo(slot);
+            this.#pictures.hold(chunkTextureId(slot), this.#holder.hold(bitmap, () => {
+                bitmap.close();
+                normals.close();
+            }, normals));
         }
         if (this.#pending === 0) {
             const waiters = this.#idleWaiters;

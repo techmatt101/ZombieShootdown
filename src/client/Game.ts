@@ -1,11 +1,9 @@
+import { InputHandler as ShellInputHandler } from 'apparatus/client/input/InputHandler';
 import { ui } from '../app';
 import { Config } from '../config';
 import { EngineEvent, EngineInput, GameMode, type Engine } from '../engine/Engine';
 import { EngineCamera } from '../engine/EngineCamera';
 import { ChunkBitmaps } from '../engine/ChunkBitmaps';
-import { TextureRegistry, loadGameTextures } from '../engine/TextureRegistry';
-import { createGpuContext } from '../core/render/gpu/GpuContext';
-import { GpuRenderer } from '../core/render/GpuRenderer';
 import { Canvas, HudCanvas } from '../lib/Canvas';
 import { ActionToggle } from '../lib/controllers/ActionToggle';
 import { GamepadAdaptor } from '../lib/controllers/GamepadAdaptor';
@@ -16,33 +14,39 @@ import type { InputState } from '../lib/controllers/InputState';
 import { MouseAndKeyboardAdaptor } from '../lib/controllers/MouseAndKeyboardAdaptor';
 import { MouseAndKeyboardController } from '../lib/controllers/MouseAndKeyboardController';
 import { Sound, SoundController } from '../lib/controllers/SoundController';
-import { GameLoop } from '../lib/GameLoop';
 import { byId } from '../lib/dom';
 import { PerfStats } from '../lib/PerfStats';
 import { loadImage, loadSound, whenAssetsLoaded } from '../lib/assets';
 import { TaskCollection } from '../lib/TaskCollection';
 import { tileAtlasOf } from '../world/tileAtlas';
+import { GAME_IMAGES, GameImage, type ImageSizes, describeGameSprites, gameImageUrls } from './art/gameSprites';
 import { Crosshair } from './Crosshair';
 import { PerfOverlay } from './PerfOverlay';
 import { paintEngineDebug } from './DebugView';
+import { EngineLightFrame } from './render/EngineLightFrame';
+import { FramePainter } from './render/FramePainter';
+import { MaskPictures } from './render/MaskPictures';
+import { SpritePictures } from './render/SpritePictures';
+import { EngineHost } from './shell/EngineHost';
+import { ZsControls, ZsInput } from './shell/ZsInput';
+import { openZsShell, type ZsShellParts } from './shell/zsShell';
 
 const EVENT_TYPE = 0;
 const EVENT_A = 1;
 const EVENT_B = 2;
 const EVENT_C = 3;
+const WORLD_LAYER = 0;
 
 export class Game {
     readonly engine : Engine;
     readonly mode : GameMode;
-    loop : GameLoop;
     canvas : Canvas;
     hud : HudCanvas;
     input : InputHandler;
     inputState : InputState;
     sound : SoundController;
-    renderer : GpuRenderer;
     camera : EngineCamera;
-    textures = new TextureRegistry();
+    pictures = new SpritePictures();
     chunkBitmaps : ChunkBitmaps;
     debugView : ActionToggle;
     levelSetupTasks : TaskCollection;
@@ -52,19 +56,23 @@ export class Game {
     #perfOverlay = new PerfOverlay(this.perf);
     #crosshair : Crosshair;
     #pointer = { x: 0, y: 0 };
+    #parts : ZsShellParts | null = null;
+    #framePainter : FramePainter | null = null;
+    #masks : MaskPictures | null = null;
 
     constructor(engine : Engine, seed : number, mode : GameMode) {
         this.engine = engine;
         this.mode = mode;
         this.#seed = seed;
-        this.loop = new GameLoop((dt) => this.update(dt));
 
         this.canvas = new Canvas(byId<HTMLCanvasElement>('game'));
         this.hud = new HudCanvas(byId<HTMLCanvasElement>('hud'));
         this.camera = new EngineCamera(engine);
         this.#crosshair = new Crosshair(this.camera);
-        this.renderer = new GpuRenderer();
-        this.chunkBitmaps = new ChunkBitmaps(engine, this.textures, this.renderer, seed);
+        this.chunkBitmaps = new ChunkBitmaps(engine, this.pictures, {
+            hold: (picture, free, plane) => this.#shellParts.executor().hold(picture, free, plane),
+            letGo: (picture) => this.#shellParts.executor().letGo(picture),
+        }, seed);
 
         this.sound = new SoundController(Config.sound);
         this.input = new InputHandler(this.signal);
@@ -78,10 +86,16 @@ export class Game {
 
         this.levelSetupTasks = new TaskCollection('Level Setup')
             .add('Renderer', async () => {
-                await this.renderer.init(await createGpuContext(this.canvas.element), engine.exports.memorySize());
+                const parts = await openZsShell(this.canvas.element, this.pictures, {
+                    inputRead: () => this.#inputRead(),
+                    update: (dt) => this.#updateUi(dt),
+                    beforePaint: () => this.perf.begin('render'),
+                    painted: () => this.#painted(),
+                }, await loadImage('vision'), gameImageUrls(), () => this.#gpuGone());
+                if (parts === null) throw new Error('WebGPU is not supported');
+                this.#parts = parts;
             })
             .add('Controllers', () => {
-                this.input.load();
                 gamepadController.loadKeyMappings(Config.gamepadKeyMappings);
                 mouseAndKeyboardController.loadKeyMappings(Config.keyMappings);
                 void loadSound('horror-ambient').then((audio) => {
@@ -91,14 +105,15 @@ export class Game {
                 });
             })
             .add('World', async () => {
-                const [tileColours, tileNormals] = await Promise.all([loadImage('tiles'), loadImage('tiles_n')]);
-                const atlas = tileAtlasOf(tileColours, tileNormals);
-                await loadGameTextures(this.textures, engine, atlas);
-                await this.chunkBitmaps.start(atlas);
+                const sizes = await imageSizes();
+                describeGameSprites(this.pictures, engine, sizes);
+                const [tileColours, tileNormals] = await Promise.all([loadImage(GameImage.TILES), loadImage(GameImage.TILE_NORMALS)]);
+                await this.chunkBitmaps.start(tileAtlasOf(tileColours, tileNormals));
                 engine.start(this.#seed, mode, this.canvas.center.x, this.canvas.center.y);
                 this.camera.refresh();
+                this.#attach();
                 this.#handleEvents();
-                await this.chunkBitmaps.whenIdle();
+                await Promise.all([this.chunkBitmaps.whenIdle(), this.#shellParts.whenPicturesReady(this.pictures.describedTextures())]);
             });
     }
 
@@ -106,23 +121,68 @@ export class Game {
         return this.#lifetime.signal;
     }
 
-    update(dt : number) {
-        this.perf.frame();
+    get loop() {
+        return this.#shellParts.shell.loop;
+    }
 
+    get isLit() {
+        return this.#framePainter?.isLit ?? true;
+    }
+
+    set isLit(isLit : boolean) {
+        if (this.#framePainter !== null) this.#framePainter.isLit = isLit;
+    }
+
+    get isDrawnWhole() {
+        const parts = this.#parts;
+        return parts !== null && this.#framePainter !== null && parts.executor().counts.skipped === 0 && parts.painter().waiting === 0;
+    }
+
+    get #shellParts() : ZsShellParts {
+        const parts = this.#parts;
+        if (parts === null) throw new Error('The renderer is set up in the level setup');
+        return parts;
+    }
+
+    #attach() {
+        const parts = this.#shellParts;
+        const shell = parts.shell;
+        const input = new ShellInputHandler(new ZsInput(), shell.signal);
+        input.loadController(new ZsControls(this.input));
+        shell.attach(new EngineHost(this.engine, { beforeStep: () => {}, stepped: () => this.#stepped() }), input);
+        input.load();
+        const executor = parts.executor();
+        const masks = this.#masks = new MaskPictures(this.engine.exports.memorySize(), executor);
+        this.#framePainter = new FramePainter(parts.lighting, this.pictures, new EngineLightFrame(masks));
+        shell.renderer.addWorldDrawing(WORLD_LAYER, this.#framePainter);
+        executor.onHeldLost = () => this.chunkBitmaps.requestAllAgain();
+    }
+
+    #inputRead() {
+        this.perf.frame();
         this.perf.begin('update');
-        this.input.update(dt);
         this.#sendInput();
         this.debugView.update();
-        this.engine.step(dt);
+    }
+
+    #stepped() {
         this.camera.refresh();
         this.#handleEvents();
+    }
+
+    #updateUi(dt : number) {
         ui.update(dt);
         this.perf.end('update');
+    }
 
-        this.perf.begin('render');
-        this.renderer.paint(this.engine.readFrame(), this.textures, true);
+    #painted() {
         this.perf.end('render');
+        this.#masks?.endFrame();
+        this.#paintHud();
+        return true;
+    }
 
+    #paintHud() {
         const ctx = this.hud.context;
         this.hud.beginFrame();
         const isDebugViewOn = this.debugView.isOn;
@@ -140,7 +200,7 @@ export class Game {
             this.perf.count('chunks', exports.chunkCount());
             this.perf.count('chunks pending', this.chunkBitmaps.pendingCount);
             this.perf.count('collision pairs', exports.collisionPairs());
-            this.perf.count('draw calls', this.renderer.drawCalls);
+            this.perf.count('draw calls', this.#shellParts.executor().counts.drawCalls);
             this.perf.count('light points', exports.lightPoints());
             this.#perfOverlay.paint(ctx);
         }
@@ -187,13 +247,20 @@ export class Game {
         }
     }
 
+    #gpuGone() {
+        const overlay = byId('overlay');
+        overlay.textContent = 'The GPU was lost';
+        overlay.hidden = false;
+        this.end();
+    }
+
     onLoaded() {
         ui.loaded(this);
         this.loop.start();
     }
 
     end() {
-        this.loop.pause();
+        this.#parts?.shell.loop.pause();
         this.#lifetime.abort();
         this.sound.pauseAll();
         document.exitPointerLock?.();
@@ -201,11 +268,14 @@ export class Game {
     }
 
     dispose() {
-        this.loop.pause();
         this.#lifetime.abort();
         this.sound.stopAll();
         this.chunkBitmaps.stop();
-        this.renderer.dispose();
+        const parts = this.#parts;
+        if (parts !== null) {
+            parts.shell.dispose();
+            parts.stopPainter();
+        }
     }
 
     async load() {
@@ -214,4 +284,17 @@ export class Game {
             .run();
         this.onLoaded();
     }
+}
+
+async function imageSizes() : Promise<ImageSizes> {
+    const loading : Promise<HTMLImageElement>[] = [];
+    for (let i = 0; i < GAME_IMAGES.length; i++) {
+        loading.push(loadImage(GAME_IMAGES[i]));
+    }
+    const images = await Promise.all(loading);
+    const sizes = {} as Record<GameImage, { width : number; height : number }>;
+    for (let i = 0; i < GAME_IMAGES.length; i++) {
+        sizes[GAME_IMAGES[i]] = { width: images[i].width, height: images[i].height };
+    }
+    return sizes;
 }

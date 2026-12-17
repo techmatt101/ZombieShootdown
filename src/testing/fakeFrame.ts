@@ -1,6 +1,4 @@
-import { FLOATS_PER_LIGHT, FLOATS_PER_SPRITE, INTS_PER_RUN, SpriteKind, type FrameData } from '../core/render/gpu/FrameData';
-import type { TextureLookup } from '../engine/TextureRegistry';
-import type { TextureSource } from '../lib/Texture';
+import { FLOATS_PER_LIGHT, FLOATS_PER_SPRITE, INTS_PER_RUN, SpriteKind, type FrameData } from '../engine/FrameData';
 
 export const MEMORY_SIZE = 96;
 const NO_CONE = -2;
@@ -106,28 +104,4 @@ export function fakeFrame(spec : FrameSpec = {}) : FrameData {
         memoryCount: memory.length, memoryQuadOffset, memoryIdOffset, memoryVersionOffset, memoryMaskOffset,
         viewLeft: spec.viewLeft ?? -600, viewTop: spec.viewTop ?? -300, zoom: spec.zoom ?? 1, focusX: spec.focusX ?? 0, focusY: spec.focusY ?? 0,
     };
-}
-
-export class FakeTextures implements TextureLookup {
-    #sources = new Map<number, TextureSource>();
-    #normals = new Map<number, TextureSource>();
-
-    sourceOf(id : number) {
-        if (id < 0) return null;
-        let source = this.#sources.get(id);
-        if (source === undefined) {
-            source = { width: 64, height: 64, name: `texture ${id}` } as unknown as TextureSource;
-            this.#sources.set(id, source);
-        }
-        return source;
-    }
-
-    normalsOf(id : number) {
-        let normals = this.#normals.get(id);
-        if (normals === undefined) {
-            normals = { width: 64, height: 64, name: `normals ${id}` } as unknown as TextureSource;
-            this.#normals.set(id, normals);
-        }
-        return normals;
-    }
 }

@@ -1,6 +1,6 @@
 # Zombie Shootdown
 
-2D top-down zombie shooter on an endless, procedurally generated, chunk-streamed world. The whole simulation is an **AssemblyScript engine compiled to WebAssembly** (`assembly/`). A thin TypeScript 7 + Vite 8 shell (`src/`) handles WebGPU rendering (latest Chrome only), the Canvas 2D HUD, input, audio and the chunk-painting worker. No runtime dependencies.
+2D top-down zombie shooter on an endless, procedurally generated, chunk-streamed world. The whole simulation is an **AssemblyScript engine compiled to WebAssembly** (`assembly/`). A thin TypeScript 7 + Vite 8 shell (`src/`) on the apparatus engine's client handles WebGPU rendering (latest Chrome only), the Canvas 2D HUD, input, audio and the chunk-painting worker. No runtime dependencies.
 
 ## Commands
 
@@ -15,7 +15,7 @@ pnpm check        # typecheck + lint + all tests; run before committing
 
 Both wasm modules are built by the engine's asc build (`apparatus`, linked from `../apparatus`): `wasmBuilds.ts` says how (asc's own Math, `incremental`/`stub` runtime, no bindings, `noAssert`, level 3), `vite.config.ts` hands them to the page and the chunk worker as `virtual:zs-engine-wasm` / `virtual:zs-worldgen-wasm` (`wasmUrl`), and under vitest `src/testing/engineWasm.ts` / `worldgenWasm.ts` build them instead. Builds are kept in the system's temporary folder by a hash of their sources. There is no `asconfig.json`: as-test takes `--noAssert` from `as-test.config.js`.
 
-Press `` ` `` (backtick, or gamepad Back/View) in game to toggle the debug view; `debug: true` in `src/config.ts` starts it on and exposes `window.game` / `window.debug` (`DebugTool`: `noClip()`, `entityAt(x, y)`, `takeControl(id)`). The debug view shows the perf overlay (fps, update/render ms, chunks, entities, collision pairs, draw calls, light points), collision shapes, each light's rays and outline (cyan for sight, orange otherwise) and each zombie's view cone.
+Press `` ` `` (backtick, or gamepad Back/View) in game to toggle the debug view; `debug: true` in `src/config.ts` starts it on and exposes `window.game` / `window.debug` (`DebugTool`: `noClip()`, `entityAt(x, y)`, `takeControl(id)`, `lighting(isOn)`, `movePlayerTo(x, y)`). The debug view shows the perf overlay (fps, update/render ms, chunks, entities, collision pairs, draw calls, light points), collision shapes, each light's rays and outline (cyan for sight, orange otherwise) and each zombie's view cone.
 
 ## Engine and client separation
 
@@ -89,8 +89,8 @@ Write all code to be as fast as possible. The game loop runs every frame, so per
   - `isInsidePolygon`, `seenPixels` for lighting tests; `Polygon.of([...])` builds polygons.
   - `new Game(seed, mode, ...)` runs the whole engine in tests.
 - **Shell fixtures** live in `src/testing/`:
-  - `fakeFrame({ sprites, lights, memory, ... })` lays out a `FrameData` in one buffer like wasm memory; `FakeTextures` is a `TextureLookup`.
-  - `fakeGpu()` records render passes, pipelines and draws; call `stubGpuGlobals()` first.
+  - `fakeFrame({ sprites, lights, memory, ... })` lays out a `FrameData` in one buffer like wasm memory.
+  - The engine's `apparatus/client/testing/drawLog` pins what a painter draws; its `fakeGpu` records passes, pipelines and draws.
   - `FixedCamera` is a `ViewCamera`; `recordingContext()` records 2D canvas calls; `FakeOffscreenCanvas` stands in for `OffscreenCanvas`; `fakeTileAtlas()`.
   - Tests run in Node with no DOM: stub browser globals per test with `vi.stubGlobal`, mock image loading with `vi.mock('…/lib/assets', …)`.
   - `src/engine/Engine.test.ts` loads the real `engine.wasm` (built by `src/testing/engineWasm.ts`) as an end-to-end check of the boundary.
@@ -99,7 +99,7 @@ Write all code to be as fast as possible. The game loop runs every frame, so per
 
 - **TypeScript:** strict; `#private` fields (not `private`); `import type` for type-only imports; ES modules; plain exported functions instead of static-only classes.
 - **AssemblyScript:** explicit `i32`/`u32`/`f64`/`f32` types; `<f64>x` casts; `===` for comparisons; `private` fields (no `#private`); no `import type`; no closures that capture variables (use a listener or factory object); nullable fields need a `!== null` check before use; a field assigned after `this` is passed on in a constructor is declared `field!: Type`. `.oxlintrc.json` turns the TypeScript-only rules off for `assembly/`.
-- **Constants shared across the boundary** (texture ids, event types, input fields, sprite kinds, buffer layouts) are defined in both `assembly/` and `src/engine/` / `src/core/render/gpu/FrameData.ts`; change both together. Tests on each side pin the layouts.
+- **Constants shared across the boundary** (texture ids, event types, input fields, sprite kinds, buffer layouts) are defined in both `assembly/` and `src/engine/` (`FrameData.ts` for the frame layout); change both together. Tests on each side pin the layouts.
 
 ## Architecture
 
@@ -122,16 +122,19 @@ Write all code to be as fast as possible. The game loop runs every frame, so per
 
 - `engine/`:
   - `Engine.ts`: loads `engine.wasm` (`virtual:zs-engine-wasm`, compiled once by `core/wasmModule.ts`), wraps exports, input and events, and `readFrame()` returning a reused `FrameData` (pointers turned into view offsets). Each game gets a fresh instance, so restarts start clean.
-  - `TextureRegistry.ts`: texture id → image and normal map, plus `loadGameTextures` (sprite sheets, generated normal maps, and the code-drawn flash glow, lanterns, sconces and doors in `sprites/`), registering sheet sizes with the engine.
-  - `ChunkBitmaps.ts`: on `CHUNK_LOADED` asks the worker (`workers/worldgen.ts`, running `assembly/worldgen.ts`) to paint the chunk's colour and normal-map bitmaps (`world/renderChunk.ts`); registers them under the slot's texture id only if the engine confirms the slot still holds that chunk; releases them on `CHUNK_UNLOADED`.
+  - `ChunkBitmaps.ts`: on `CHUNK_LOADED` asks the worker (`workers/worldgen.ts`, running `assembly/worldgen.ts`) to paint the chunk's colour and normal-map bitmaps (`world/renderChunk.ts`); hands them to the executor (`executor.hold`) under the slot's texture id only if the engine confirms the slot still holds that chunk; lets go of them on `CHUNK_UNLOADED`, and asks for every chunk again when a lost device drops what it held.
   - `EngineCamera.ts`: the engine's camera as a `ViewCamera` for input, the crosshair and the debug view.
-- `core/render/`: WebGPU rendering.
-  - `GpuRenderer` / `gpu/GpuPainter` paint a `FrameData`:
+  - `FrameData.ts`: the frame buffers' layout, read as typed-array views over wasm memory.
+- The page runs on the apparatus engine (`../apparatus`, imported as `apparatus/<path>`): its `GameShell` (loop, input, renderer), its WebGPU draw list and executor, its picture pipeline and paint worker, and its `lighting/` module.
+  - `client/shell/`: `zsShell.ts` opens the shell (a fixed 1200×650 view, a black background, the paint worker in `workers/paint.ts`) and installs `HdrLighting` with ZS's taste (`LIGHTING_TASTE`); `whenPicturesReady` waits for every sprite picture before a game plays. `EngineHost` is the shell's host: `step` runs the engine once between what the game does around it, `frame` shows `engine.readFrame()` as a `ZsFrame`. `ZsInput` / `ZsControls` keep ZS's own `InputHandler` behind the shell's input.
+  - `client/art/`: `gameSprites.ts` describes every texture id to the picture pipeline and tells the engine the sheet sizes (sheets from `public/assets/img`, with `_n` normal maps and `_e` emissive maps as companion planes); `zsArt.ts` is ZS's art painted in the worker (lanterns, sconces, doors, the flash glow, and sheets whose normal maps are worked out by `lib/spriteNormals.ts`).
+  - `client/render/`: `FramePainter` turns a `FrameData` into the draw list: the light step, the scene sprites by the lit look (`SCENE_IN_SIGHT` by the in-sight look), the composite, then the additive sprites. `SpritePictures` maps texture ids to pictures (held chunk bitmaps included; `NO_TEXTURE` is one white pixel); `MaskPictures` keeps map-memory masks as R8 data pictures read straight from wasm memory by id and version, let go of after 300 unused frames; `EngineLightFrame` is the frame's lights as the lighting module's `LightFrame`.
+  - `HdrLighting` (apparatus `lighting/client/`) draws what ZS's own renderer drew:
     1. **Light pass:** every light into two `rgba16float` targets, so overlapping lights add past 1. Per light, the `shadow` pipeline marks its shadow triangles in a `stencil8` buffer with the light's number, then `brightness` draws its fan only where the stencil is not that number, so overlapping shadows never darken twice. `light`: rgb = colour × falloff × cone; a = in view (sight lights only). `glow`: rgb = glow colour; a = explored (map memory).
-    2. **Blur:** two half-resolution passes, radius growing with distance from the player (`NEAR_SHADOW_SOFTNESS` → `FAR_SHADOW_SOFTNESS` over `SOFTEST_SHADOW_DISTANCE`).
+    2. **Blur:** two half-resolution passes, radius growing with distance from the player (`nearShadowSoftness` → `farShadowSoftness` over `softestShadowDistance`).
     3. **Scene:** sprites; `SCENE_IN_SIGHT` sprites (zombies) fade by the soft sight channel.
-    4. **Composite (`shade`):** tone-maps `explored × (REMEMBERED_BRIGHTNESS + light × visibility)` with `pow(1 - exp(-lighting × EXPOSURE), CONTRAST) × BRIGHTEST_LIGHTING` and doubles it back through the `DOUBLED_MULTIPLY` blend; then glow and additive sprites (`ADDITIVE_IN_SIGHT` eyes only where the zombie is in view).
-  - **Normal maps:** `<sprite>_n.png` (player, zombie, `tiles_n.png`) or generated by `lib/spriteNormals.ts`; the sprite shader shades each normal per light (`LIGHT_HEIGHT`, `NORMAL_MAP_STRENGTH`). **Emissive:** `<sprite>_e.png` (zombie eyes).
-  - `gpu/TextureStore` uploads each `TextureSource` once; `gpu/MaskTextures` keeps map-memory masks in sync by id and version, uploading straight from wasm memory. `gpu/GpuContext.ts` shares one `GPUDevice` per page. Shaders live in `gpu/shaders/*.wgsl`.
-- `client/`: `Game` (load tasks, per-frame input → step → events → paint → HUD, end and dispose), `BunnyTesterGame` (sprite and collision stress test behind Options), HUD and menus (`interfaces/`), `Crosshair`, `DebugView`, `PerfOverlay`, `DebugTool`.
-- **Game lifecycle:** every DOM/window listener a game adds must pass `{ signal: game.signal }`. `Game.end()` (player died) freezes the game and shows the game-over screen. `Game.dispose()` (restart, main menu) aborts listeners, stops sound, terminates the chunk worker and frees GPU resources.
+    4. **Composite (`shade`):** tone-maps `explored × (rememberedBrightness + light × visibility)` with `pow(1 - exp(-lighting × exposure), contrast) × brightestLighting` and doubles it back; then glow and additive sprites (`ADDITIVE_IN_SIGHT` eyes only where the zombie is in view).
+  - **Normal maps:** `<sprite>_n.png` (player, zombie, `tiles_n.png`) or generated by `lib/spriteNormals.ts`; the lit look shades each normal per light (`lightHeight`, `normalMapStrength`). **Emissive:** `<sprite>_e.png` (zombie eyes).
+  - **Lighting switch:** `game.isLit = false` (or `debug.lighting(false)`) draws every sprite unlit, with no light pass or composite.
+- `client/`: `Game` (load tasks, then the shell's frame: input → step → events → paint → HUD; end and dispose), `BunnyTesterGame` (sprite and collision stress test behind Options), HUD and menus (`interfaces/`), `Crosshair`, `DebugView`, `PerfOverlay`, `DebugTool`.
+- **Game lifecycle:** every DOM/window listener a game adds must pass `{ signal: game.signal }`. `Game.end()` (player died) freezes the game and shows the game-over screen. `Game.dispose()` (restart, main menu) aborts listeners, stops sound, terminates the chunk and paint workers and disposes the shell, freeing GPU resources.

@@ -70,11 +70,10 @@ In dev builds the debug view starts on. It shows a perf overlay (fps, frame timi
 | `assembly/`                | The engine, in AssemblyScript: world, entities, systems, lighting, game modes, frame output, with `*.test.ts` beside each module |
 | `assembly/engine.ts`       | The engine's WebAssembly exports: start, step, input, HUD state, events and frame buffers                 |
 | `assembly/worldgen.ts`     | The chunk generator's WebAssembly exports, used by the worker that paints chunk bitmaps                   |
-| `src/engine/`              | Loads the engine, its texture registry, chunk bitmaps and the camera view the shell reads                 |
-| `src/core/render/`         | WebGPU renderer and shaders (`gpu/shaders/*.wgsl`), painting the engine's frame buffers                   |
-| `src/client/`              | Game shell, HUD, menus, debug view, perf overlay                                                          |
-| `src/world/`, `src/workers/` | Chunk bitmap painting in a worker                                                                       |
-| `src/testing/`             | Shared shell test fixtures (fake GPU, fake frames, recording canvas, fixed camera)                        |
+| `src/engine/`              | Loads the engine, its frame layout, chunk bitmaps and the camera view the shell reads                     |
+| `src/client/`              | The game on the apparatus `GameShell`: art, the frame painter and lighting taste, HUD, menus, debug view  |
+| `src/world/`, `src/workers/` | Chunk bitmap painting and the picture paint worker                                                      |
+| `src/testing/`             | Shared shell test fixtures (fake frames, recording canvas, fixed camera)                        |
 | `public/assets/` | Images (with `_n` normal maps and `_e` emissive maps), audio, fonts |
 
 [`CLAUDE.md`](CLAUDE.md) covers the architecture and the performance and code-style rules in depth.

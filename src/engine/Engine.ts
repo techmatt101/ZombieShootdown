@@ -1,6 +1,6 @@
 import { wasmUrl } from 'virtual:zs-engine-wasm';
 import { instantiateWasm } from '../core/wasmModule';
-import { emptyFrame, type FrameData } from '../core/render/gpu/FrameData';
+import { emptyFrame, type FrameData } from './FrameData';
 
 export enum GameMode {
     WAVES,
@@ -72,6 +72,7 @@ interface EngineExports {
     entityAt(x : number, y : number) : number;
     entityKind(id : number) : number;
     takeControl(id : number) : void;
+    movePlayerTo(x : number, y : number) : void;
     buildFrame() : void;
     spritesPointer() : number;
     spriteCount() : number;

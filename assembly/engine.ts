@@ -137,6 +137,14 @@ export function entityKind(id: i32): i32 {
     return entity !== null ? <i32>entity.kind : <i32>EntityKind.NONE;
 }
 
+export function movePlayerTo(x: f64, y: f64): void {
+    if (game === null) return;
+    const player = game!.player;
+    player.pos.x = x;
+    player.pos.y = y;
+    player.components.movement!.clearPath();
+}
+
 export function takeControl(id: i32): void {
     const entity = findEntity(id);
     if (game === null || entity === null) return;

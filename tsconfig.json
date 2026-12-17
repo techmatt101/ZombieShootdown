@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2023", "dom", "dom.iterable"],
-    "types": ["vite/client", "@webgpu/types"],
+    "types": ["vite/client", "@webgpu/types", "apparatus/dialect/dialect"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "moduleDetection": "force",
