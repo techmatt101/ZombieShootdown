@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Entity } from 'apparatus/sim/core/Entity';
 import { Interactor } from 'apparatus/sim/core/components/Interactor';
+import { ChunkDoor } from 'apparatus/contract/world/chunk';
 import { InteractionSystem } from 'apparatus/sim/core/systems/InteractionSystem';
 import { DoorSpawner } from 'apparatus/sim/doors/DoorSpawner';
 import type { Door } from 'apparatus/sim/doors/Door';
@@ -18,7 +19,7 @@ import { DOOR_SIDE_TOP, doorTexture, spriteOf } from '../../contract/sprites/zsS
 import type { ZsChunkData } from '../../contract/world/ZsChunkData';
 import { spawnPlayer } from '../entities/player';
 import { ZsKind, zsEntity } from '../entities/zsEntity';
-import { chunksFromRows, levelOn } from '../testing/zsFixtures';
+import { chunksFromRows, generatedChunk, levelOn } from '../testing/zsFixtures';
 import { slotsOf } from '../ZsSlots';
 import { ZS_DOORS, zsDoorOptions } from './zsDoors';
 
@@ -62,6 +63,25 @@ function playerAt(x : number, y : number, input : InputState) : Entity {
     const player = spawnPlayer(input);
     player.pos.set(x, y);
     return player;
+}
+
+function chunkWithDoor(cx : number) : ZsChunkData {
+    const chunk = generatedChunk(3, cx, 0);
+    const doorway = new ChunkDoor();
+    doorway.x = 5;
+    doorway.y = 0;
+    doorway.width = 2;
+    doorway.isHorizontal = true;
+    chunk.doors = [doorway];
+    return chunk;
+}
+
+function doorsIn(entities : Entity[], onlyActive : boolean) : Entity[] {
+    const doors : Entity[] = [];
+    for (let i = 0; i < entities.length; i++) {
+        if (entities[i].components.door !== null && (!onlyActive || entities[i].active)) doors.push(entities[i]);
+    }
+    return doors;
 }
 
 function pressInteract(input : InputState) : void {
@@ -148,5 +168,41 @@ describe('InteractKey and InteractionSystem', () => {
         system.add(actor);
         system.update(1);
         expect(actor.components.interactor!.target).toBeNull();
+    });
+});
+
+describe('DoorSpawner with ZS doors', () => {
+    it('places a door entity for every doorway in loaded chunks and removes them on unload', () => {
+        const fixture = levelOn();
+        new DoorSpawner<ZsChunkData>(fixture.level, [], ZS_DOORS, zsDoorOptions());
+        fixture.load(chunkWithDoor(0));
+        fixture.load(chunkWithDoor(1));
+        expect(doorsIn(fixture.level.getEntities(), true).length).toBe(2);
+        fixture.unload(0, 0);
+        expect(doorsIn(fixture.level.getEntities(), true).length).toBe(1);
+    });
+
+    it('reuses door entities from its pool', () => {
+        const fixture = levelOn();
+        new DoorSpawner<ZsChunkData>(fixture.level, [], ZS_DOORS, zsDoorOptions());
+        fixture.load(chunkWithDoor(0));
+        fixture.unload(0, 0);
+        fixture.load(chunkWithDoor(5));
+        expect(doorsIn(fixture.level.getEntities(), false).length).toBe(1);
+    });
+
+    it('remembers which doors were left open when a chunk is reloaded', () => {
+        const fixture = levelOn();
+        const tileMap = fixture.tileMap;
+        new DoorSpawner<ZsChunkData>(fixture.level, [], ZS_DOORS, zsDoorOptions());
+        fixture.load(chunkWithDoor(0));
+        const player = playerAt(-1000, -1000, new InputState(ZS_ACTIONS, ZS_SCREEN_BUTTONS));
+        doorsIn(fixture.level.getEntities(), true)[0].components.door!.toggle(player);
+        expect(tileMap.tileAt(5, 0)).toBe(TileType.FLOOR);
+
+        fixture.unload(0, 0);
+        fixture.load(chunkWithDoor(0));
+        expect(doorsIn(fixture.level.getEntities(), true)[0].components.door!.isOpen).toBe(true);
+        expect(tileMap.tileAt(5, 0)).toBe(TileType.FLOOR);
     });
 });
