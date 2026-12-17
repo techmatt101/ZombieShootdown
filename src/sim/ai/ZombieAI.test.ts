@@ -66,6 +66,8 @@ class RecordingBrain implements IAI {
     update(dt : number) : void {}
 
     reset() : void {}
+
+    drawDebug(debug : DebugShapeList) : void {}
 }
 
 describe('ZombieAI', () => {
@@ -200,7 +202,7 @@ describe('ZombieAI', () => {
         expect(fixture.zombie.pos.direction).toBeLessThan(Math.PI * 2);
     });
 
-    it.fails('draws its view cone in the debug view, plus a line to where it last saw the player (ZombieAI has no drawDebug)', () => {
+    it('draws its view cone in the debug view, plus a line to where it last saw the player', () => {
         const fixture = setUp(WALLED_ROOM, 1, 3, 5, 3);
         const ai = fixture.ai;
         const wandering = new DebugShapeList();

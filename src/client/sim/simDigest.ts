@@ -1,3 +1,4 @@
+import { DEBUG_SHAPE_STRIDE, type DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import type { ChunkEventLog } from 'apparatus/contract/world/chunkEvents';
 import { FLOATS_PER_ZS_SPRITE } from '../../contract/frame/zsFrameLayout';
 import { NUMBERS_PER_FLOOR } from '../../contract/frame/ZsFloorList';
@@ -86,6 +87,13 @@ export function frameDigests(frame : ZsSimFrame, withFanVersion = true) : FrameD
     memory.numbers(light.u32, light.memoryVersionOffset, light.memoryVersionOffset + light.memoryCount);
     for (let i = 0; i < light.memoryCount; i++) memory.numbers(light.memoryMasks[i], 0, light.memoryMasks[i].length);
     return { sprites: sprites.value, floors: floors.value, hud: hud.value, lights: lights.value, fans: fans.value, shadows: shadows.value, memory: memory.value };
+}
+
+export function debugDigest(shapes : DebugShapeList) : string {
+    const digest = new Digest();
+    digest.number(shapes.count);
+    digest.numbers(shapes.numbers, 0, shapes.count * DEBUG_SHAPE_STRIDE);
+    return digest.value;
 }
 
 export function eventsDigest(sim : ZsSim, chunkEvents : ChunkEventLog) : string {

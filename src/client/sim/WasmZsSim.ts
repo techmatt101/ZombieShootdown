@@ -1,4 +1,5 @@
 import { type ChunkEvent, type ChunkEventLog, CHUNK_EVENT_STRIDE } from 'apparatus/contract/world/chunkEvents';
+import type { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { LightFrameRecord } from 'apparatus/lighting/contract/LightFrameRecord';
 import { InPlace } from 'apparatus/runtime/WasmHost';
 import { wasmUrl } from 'virtual:zs-sim-wasm';
@@ -44,6 +45,14 @@ export interface ZsSimExports {
     clearEvents() : void;
     takeChunkEvents() : number;
     chunkEventNumbers() : number;
+    buildDebug() : void;
+    debugNumbers() : number;
+    debugCount() : number;
+    entityAt(x : number, y : number) : number;
+    entityKind(id : number) : number;
+    setNoClip(isOn : number) : void;
+    movePlayerTo(x : number, y : number) : void;
+    takeControl(id : number) : void;
 }
 
 function simImports() : WebAssembly.Imports {
@@ -124,6 +133,33 @@ export class WasmZsSim implements ZsSim {
 
     zoomBy(amount : number) {
         this.#wasm.zoomBy(amount);
+    }
+
+    buildDebug(into : DebugShapeList) {
+        const wasm = this.#wasm;
+        wasm.buildDebug();
+        into.numbers = this.#memory.f64(wasm.debugNumbers());
+        into.count = wasm.debugCount();
+    }
+
+    entityAt(x : number, y : number) {
+        return this.#wasm.entityAt(x, y);
+    }
+
+    entityKind(id : number) {
+        return this.#wasm.entityKind(id);
+    }
+
+    setNoClip(isOn : boolean) {
+        this.#wasm.setNoClip(isOn ? 1 : 0);
+    }
+
+    movePlayerTo(x : number, y : number) {
+        this.#wasm.movePlayerTo(x, y);
+    }
+
+    takeControl(id : number) {
+        this.#wasm.takeControl(id);
     }
 
     takeChunkEvents(into : ChunkEventLog) {

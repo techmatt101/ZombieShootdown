@@ -3,7 +3,7 @@ import './styles/style.css';
 import { describeOnly } from 'apparatus/client/render/spriteCache';
 import { ApparatusGame } from './client/apparatus/ApparatusGame';
 import { BunnyTesterGame } from './client/BunnyTesterGame';
-import { DebugTool } from './client/DebugTool';
+import { type DebugCommands, DebugTool } from './client/DebugTool';
 import { InterfaceController } from './client/InterfaceController';
 import { Game } from './client/Game';
 import { Config } from './config';
@@ -48,8 +48,19 @@ function replaceCurrentGame(game : Game | ApparatusGame | BunnyTesterGame | null
     currentGame = game;
     if (Config.debug) {
         window.game = game ?? undefined;
-        window.debug = game instanceof Game ? new DebugTool(game.engine, game) : undefined;
+        window.debug = game instanceof Game ? new DebugTool(oldEngineCommands(game), game)
+            : game instanceof ApparatusGame ? new DebugTool(game.debugCommands, game) : undefined;
     }
+}
+
+function oldEngineCommands(game : Game) : DebugCommands {
+    const exports = game.engine.exports;
+    return {
+        setNoClip: (isOn) => exports.setNoClip(isOn ? 1 : 0),
+        entityAt: (x, y) => exports.entityAt(x, y),
+        takeControl: (entity) => exports.takeControl(entity),
+        movePlayerTo: (x, y) => exports.movePlayerTo(x, y),
+    };
 }
 
 enum SimChoice {

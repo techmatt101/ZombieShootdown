@@ -15,6 +15,7 @@ import { Camera } from 'apparatus/sim/view/Camera';
 import { ChunkStreamer, ChunkStreamerOptions } from 'apparatus/sim/world/ChunkStreamer';
 import { TileMap } from 'apparatus/sim/world/TileMap';
 import { Random } from 'apparatus/contract/math/random';
+import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { CHUNK_SIZE } from 'apparatus/contract/world/constants';
 import { ChunkMasks } from 'apparatus/masks/sim/ChunkMasks';
 import { LightField } from 'apparatus/lighting/sim/LightField';
@@ -39,6 +40,9 @@ import { ZS_LIGHT_SLOTS, slotsOf } from './ZsSlots';
 
 const RANDOM_SALT : i32 = 0x5bd1e995;
 const LOADS_PER_UPDATE : i32 = 6;
+export const NO_ENTITY : i32 = -1;
+const CAMERA_DEBUG_COLOUR : number = 0x000000;
+const CAMERA_DEBUG_RADIUS : number = 5;
 
 class BulletMaker extends PoolFactory<Entity> {
     private level : TopDownLevel<ZsChunkData>;
@@ -171,9 +175,61 @@ export class ZsGame {
         this.input.endStep();
     }
 
+    drawDebug(debug : DebugShapeList) : void {
+        debug.clear();
+        const entities = this.entities();
+        for (let i = 0; i < entities.length; i++) {
+            entities[i].drawDebug(debug);
+        }
+        this.lightField.drawDebug(debug);
+        debug.use(CAMERA_DEBUG_COLOUR).dot(this.camera.pos.x, this.camera.pos.y, CAMERA_DEBUG_RADIUS);
+    }
+
+    entityAt(x : number, y : number) : i32 {
+        const entities = this.entities();
+        for (let i = entities.length - 1; i >= 0; i--) {
+            const entity = entities[i];
+            const box = entity.geometry;
+            if (entity.active && box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return i32(entity.id);
+        }
+        return NO_ENTITY;
+    }
+
+    entityKind(id : i32) : i32 {
+        const entity = this.findEntity(id);
+        return entity !== null ? entity.kind : 0;
+    }
+
+    setNoClip(isOn : boolean) : void {
+        this.player.components.collision!.active = !isOn;
+    }
+
+    movePlayerTo(x : number, y : number) : void {
+        const player = this.player;
+        player.pos.x = x;
+        player.pos.y = y;
+        player.components.movement!.clearPath();
+    }
+
+    takeControl(id : i32) : void {
+        const entity = this.findEntity(id);
+        if (entity === null) return;
+        slotsOf(this.player).playerControl!.setEntity(entity);
+        const ai = entity.components.ai;
+        if (ai !== null) ai.active = false;
+    }
+
     end() : void {
         if (this.isOver) return;
         this.isOver = true;
         this.events.push(ZsEvent.GAME_OVER, this.logic.score, this.logic.wave, 0);
+    }
+
+    private findEntity(id : i32) : Entity | null {
+        const entities = this.entities();
+        for (let i = 0; i < entities.length; i++) {
+            if (i32(entities[i].id) === id) return entities[i];
+        }
+        return null;
     }
 }

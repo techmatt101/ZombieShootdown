@@ -11,7 +11,7 @@ export class PerfOverlay {
         this.#stats = stats;
     }
 
-    paint(ctx : CanvasRenderingContext2D) {
+    paint(ctx : CanvasRenderingContext2D, width = ctx.canvas.width) {
         const frameTime = this.#stats.timing('frame');
         const lines = [`fps ${frameTime > 0 ? Math.round(1000 / frameTime) : 0}`];
         for (const [name, milliseconds] of this.#stats.timings()) {
@@ -21,7 +21,7 @@ export class PerfOverlay {
             lines.push(`${name} ${value}`);
         }
 
-        const left = ctx.canvas.width - WIDTH - PADDING;
+        const left = width - WIDTH - PADDING;
         ctx.save();
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
         ctx.fillRect(left, PADDING, WIDTH, lines.length * LINE_HEIGHT + PADDING);

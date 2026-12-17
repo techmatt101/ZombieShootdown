@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ZsGame } from './ZsGame';
+import { NO_ENTITY, ZsGame } from './ZsGame';
+import { DebugShapeAt, DebugShapeKind, DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ZsMode } from '../contract/game/ZsMode';
 import { ZsInputFrame } from '../contract/input/ZsInputFrame';
 import { ZsAction } from '../contract/input/ZsAction';
@@ -334,5 +335,55 @@ describe('spawners', () => {
         const reloaded = activeAt(game, ZsKind.WALL_LIGHT, x, y);
         expect(reloaded).not.toBeNull();
         expect(slotsOf(reloaded!).lamp!.isBroken).toBe(true);
+    });
+});
+
+function kindsDrawn(debug : DebugShapeList) : Set<number> {
+    const kinds = new Set<number>();
+    for (let i = 0; i < debug.count; i++) kinds.add(debug.numberAt(i, DebugShapeAt.KIND));
+    return kinds;
+}
+
+describe('the debug view', () => {
+    it('draws every round body, each zombie\'s view cone and each light\'s rays, then the camera as a black dot', () => {
+        const game = new ZsGame(SEED, ZsMode.WAVES, 600, 325);
+        for (let i = 0; i < 3; i++) game.update(DT);
+        const debug = new DebugShapeList();
+        game.drawDebug(debug);
+        const kinds = kindsDrawn(debug);
+        expect([...kinds].sort()).toEqual([DebugShapeKind.CIRCLE, DebugShapeKind.CONE, DebugShapeKind.LINE, DebugShapeKind.MARKER, DebugShapeKind.DOT].sort());
+        const last = debug.count - 1;
+        expect([debug.numberAt(last, DebugShapeAt.KIND), debug.numberAt(last, DebugShapeAt.COLOUR), debug.numberAt(last, DebugShapeAt.A), debug.numberAt(last, DebugShapeAt.B)])
+            .toEqual([DebugShapeKind.DOT, 0, game.camera.pos.x, game.camera.pos.y]);
+        const count = debug.count;
+        game.drawDebug(debug);
+        expect(debug.count).toBe(count);
+    });
+
+    it('finds the entity under a point and says its kind', () => {
+        const game = new ZsGame(SEED, ZsMode.WAVES, 600, 325);
+        const player = game.player;
+        const found = game.entityAt(player.pos.x, player.pos.y);
+        expect(found).not.toBe(NO_ENTITY);
+        expect(game.entityKind(found)).not.toBe(ZsKind.NONE);
+        expect(game.entityAt(-1e6, -1e6)).toBe(NO_ENTITY);
+        expect(game.entityKind(-5)).toBe(ZsKind.NONE);
+    });
+
+    it('moves the player, walks it through walls and hands its controls to another entity on request', () => {
+        const game = new ZsGame(SEED, ZsMode.WAVES, 600, 325);
+        game.movePlayerTo(100, 200);
+        expect([game.player.pos.x, game.player.pos.y]).toEqual([100, 200]);
+        game.setNoClip(true);
+        expect(game.player.components.collision!.active).toBe(false);
+        game.setNoClip(false);
+        expect(game.player.components.collision!.active).toBe(true);
+        let zombie : Entity | null = null;
+        const entities = game.entities();
+        for (let i = 0; i < entities.length && zombie === null; i++) {
+            if (entities[i].kind === ZsKind.ZOMBIE && entities[i].active) zombie = entities[i];
+        }
+        game.takeControl(zombie!.id);
+        expect(zombie!.components.ai!.active).toBe(false);
     });
 });

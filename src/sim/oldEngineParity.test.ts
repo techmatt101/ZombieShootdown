@@ -14,6 +14,7 @@ import { ZS_LIGHT_SLOTS } from './ZsSlots';
 import type { FrameData } from '../engine/FrameData';
 import type { LightFrameRecord } from 'apparatus/lighting/contract/LightFrameRecord';
 import { ZsKind } from './entities/zsEntity';
+import { restartEntityIds } from 'apparatus/sim/core/Entity';
 
 const SEED = 1234;
 const CX = 600, CY = 325;
@@ -145,4 +146,177 @@ describe('the new sim against the old engine', () => {
         expect(firstDiff).toBe(-1);
         expect(firstLightDiff).toBe(-1);
     }, 1200000);
+});
+
+const LONG_STEPS = Number(process.env.PARITY_LONG ?? 0);
+const PHASE_STEPS = 400;
+const HUNT_PHASES = 2;
+const DOOR_PHASE = 2;
+const PHASES = 4;
+const CLOSE_ENOUGH = 60;
+const FIRING_RANGE = 450;
+const LOST_AFTER = 150;
+const DOOR_PRESS_EVERY = 40;
+const DOOR_REACH = 120;
+const LAMP_REACH = 250;
+const EXPLORE_JUMP = 1344;
+const UNSCORED_AFTER = 600;
+
+interface Spot { x : number; y : number; distance : number }
+
+function nearestOf(game : ZsGame, kind : ZsKind) : Spot | null {
+    const entities = game.entities();
+    const player = game.player.pos;
+    let best : Spot | null = null;
+    for (let i = 0; i < entities.length; i++) {
+        const e = entities[i];
+        if (!e.active || e.kind !== kind) continue;
+        if (kind === ZsKind.LAMP && slotsOf(e).lamp?.isBroken === true) continue;
+        const distance = Math.hypot(e.pos.x - player.x, e.pos.y - player.y);
+        if (best === null || distance < best.distance) best = { x: e.pos.x, y: e.pos.y, distance };
+    }
+    return best;
+}
+
+class LongScript {
+    lostFor = 0;
+    unscoredFor = 0;
+    lastScore = 0;
+    teleports = 0;
+    doorPresses = 0;
+
+    play(step : number, frame : ZsInputFrame, engine : Engine, game : ZsGame) {
+        const phase = Math.floor(step / PHASE_STEPS) % PHASES;
+        const player = game.player.pos;
+        let goal : Spot | null = null, aim : Spot | null = null, fire = false, interact = false;
+        const zombie = nearestOf(game, ZsKind.ZOMBIE);
+        if (phase < HUNT_PHASES) {
+            goal = zombie;
+            aim = zombie;
+            fire = zombie !== null && zombie.distance < FIRING_RANGE;
+            this.lostFor = zombie !== null && zombie.distance < FIRING_RANGE ? 0 : this.lostFor + 1;
+            if (game.logic.score !== this.lastScore) {
+                this.lastScore = game.logic.score;
+                this.unscoredFor = 0;
+            } else {
+                this.unscoredFor++;
+            }
+            if (this.lostFor > LOST_AFTER || this.unscoredFor > UNSCORED_AFTER) {
+                this.unscoredFor = 0;
+                if (zombie !== null) this.teleport(zombie.x, zombie.y, engine, game);
+                else this.teleport(player.x + EXPLORE_JUMP, player.y, engine, game);
+                this.lostFor = 0;
+            }
+        } else if (phase === DOOR_PHASE) {
+            const door = nearestOf(game, ZsKind.DOOR);
+            if (door !== null && door.distance > DOOR_REACH && step % PHASE_STEPS === 0) this.teleport(door.x, door.y, engine, game);
+            goal = door;
+            aim = zombie;
+            fire = zombie !== null && zombie.distance < FIRING_RANGE;
+            interact = step % DOOR_PRESS_EVERY < 2;
+            if (interact && step % DOOR_PRESS_EVERY === 0) this.doorPresses++;
+        } else {
+            const lamp = nearestOf(game, ZsKind.LAMP);
+            goal = lamp !== null && lamp.distance > LAMP_REACH ? lamp : null;
+            aim = lamp ?? zombie;
+            fire = aim !== null && aim.distance < FIRING_RANGE;
+        }
+        let sx = 0, sy = 0;
+        if (goal !== null && goal.distance > CLOSE_ENOUGH) {
+            sx = (goal.x - player.x) / goal.distance;
+            sy = (goal.y - player.y) / goal.distance;
+        }
+        const ax = aim !== null ? aim.x - player.x : Math.cos(step / 15) * 200;
+        const ay = aim !== null ? aim.y - player.y : Math.sin(step / 15) * 200;
+        frame.stickX = sx; frame.stickY = sy; frame.aimX = ax; frame.aimY = ay;
+        frame.hold(ZsAction.FIRE, fire);
+        frame.hold(ZsAction.INTERACT, interact);
+        engine.setInput(EngineInput.MOVE_X, sx); engine.setInput(EngineInput.MOVE_Y, sy);
+        engine.setInput(EngineInput.AIM_X, ax); engine.setInput(EngineInput.AIM_Y, ay);
+        engine.setInput(EngineInput.FIRE, fire ? 1 : 0);
+        engine.setInput(EngineInput.INTERACT, interact ? 1 : 0);
+    }
+
+    teleport(x : number, y : number, engine : Engine, game : ZsGame) {
+        engine.exports.movePlayerTo(x, y);
+        game.movePlayerTo(x, y);
+        this.teleports++;
+    }
+}
+
+function brokenLamps(game : ZsGame) : number {
+    const entities = game.entities();
+    let count = 0;
+    for (let i = 0; i < entities.length; i++) {
+        if (entities[i].active && entities[i].kind === ZsKind.LAMP && slotsOf(entities[i]).lamp?.isBroken === true) count++;
+    }
+    return count;
+}
+
+function spriteDifference(a : Seen[], b : Seen[]) : number {
+    let worst = a.length === b.length ? 0 : Infinity;
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        if (a[i].texture !== b[i].texture) worst = Math.max(worst, 1e9);
+        worst = Math.max(worst, Math.abs(a[i].x - b[i].x), Math.abs(a[i].y - b[i].y), Math.abs(a[i].r - b[i].r), Math.abs(a[i].left - b[i].left),
+            Math.abs(a[i].top - b[i].top), Math.abs(a[i].width - b[i].width), Math.abs(a[i].height - b[i].height), Math.abs(a[i].alpha - b[i].alpha));
+    }
+    return worst;
+}
+
+describe.skipIf(LONG_STEPS === 0)('a long game in both sims', () => {
+    it.each([[GameMode.WAVES, ZsMode.WAVES], [GameMode.AMBIENT, ZsMode.AMBIENT]])('hunts, opens and shuts doors, shoots lamps, dies and starts again alike (mode %s)', async (oldMode, newMode) => {
+        let lives = 0, seed = SEED;
+        let engine = await loadEngine();
+        restartEntityIds();
+        engine.start(seed, oldMode, CX, CY);
+        let game = new ZsGame(seed, newMode, CX, CY);
+        const builder = new ZsSpriteBuilder();
+        const lights = new LightFrameBuilder(ZS_LIGHT_SLOTS);
+        const frame = new ZsInputFrame();
+        const script = new LongScript();
+        const lines : string[] = [];
+        let parted = -1, bestWave = 0, totalScore = 0, lowestHealth = Infinity;
+        for (let step = 0; step < LONG_STEPS; step++) {
+            const a = oldSprites(engine), b = newSprites(game, builder);
+            const record = lights.build(game.lightField, game.entities(), game.masks, game.camera, game.player.pos);
+            const lightDiff = lightDifference(engine.readFrame(), record);
+            const worst = spriteDifference(a, b);
+            const hp = slotsOf(game.player).health!.value;
+            const rules = `score ${engine.score}/${game.logic.score} wave ${engine.wave}/${game.logic.wave} hp ${engine.playerHealth}/${hp} over ${engine.isGameOver}/${game.isOver}`;
+            if (step % 1000 === 0) lines.push(`${step} life ${lives} ${rules} teleports ${script.teleports} doors ${script.doorPresses} broken lamps ${brokenLamps(game)}`);
+            const rulesDiffer = engine.score !== game.logic.score || engine.wave !== game.logic.wave || engine.playerHealth !== hp || engine.isGameOver !== game.isOver;
+            if (worst > 0.01 || lightDiff !== '' || rulesDiffer) {
+                parted = step;
+                lines.push(`PARTED at ${step} (life ${lives}): sprites ${a.length}/${b.length} worst ${worst} light '${lightDiff}' ${rules}`);
+                lines.push(JSON.stringify(a.slice(0, 30)));
+                lines.push(JSON.stringify(b.slice(0, 30)));
+                break;
+            }
+            bestWave = Math.max(bestWave, game.logic.wave);
+            lowestHealth = Math.min(lowestHealth, hp);
+            if (game.isOver) {
+                totalScore += game.logic.score;
+                lines.push(`${step} died: life ${lives} score ${game.logic.score} wave ${game.logic.wave}`);
+                lives++;
+                seed++;
+                engine = await loadEngine();
+                restartEntityIds();
+                engine.start(seed, oldMode, CX, CY);
+                game = new ZsGame(seed, newMode, CX, CY);
+                continue;
+            }
+            script.play(step, frame, engine, game);
+            game.takeInput(frame);
+            engine.step(DT);
+            game.update(DT);
+        }
+        totalScore += game.isOver ? 0 : game.logic.score;
+        lines.push(`end: parted ${parted} lives ${lives} best wave ${bestWave} total score ${totalScore} lowest hp ${lowestHealth} teleports ${script.teleports} door presses ${script.doorPresses}`);
+        const logFolder = process.env.PARITY_LOG;
+        if (logFolder !== undefined) {
+            const { writeFileSync } = await import('node:fs');
+            writeFileSync(`${logFolder}/long-${newMode}.txt`, lines.join('\n'));
+        }
+        expect(parted).toBe(-1);
+    }, 3600000);
 });

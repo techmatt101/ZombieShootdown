@@ -1,3 +1,4 @@
+import type { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { type ChunkEvent, type ChunkEventLog, CHUNK_EVENT_STRIDE } from 'apparatus/contract/world/chunkEvents';
 import type { ZsMode } from '../../contract/game/ZsMode';
 import type { ZsInputFrame } from '../../contract/input/ZsInputFrame';
@@ -29,6 +30,30 @@ export class LocalZsSim implements ZsSim {
         frame.floorCount = builder.floors.count;
         frame.hud = builder.hud.numbers;
         frame.light = builder.light;
+    }
+
+    buildDebug(into : DebugShapeList) {
+        this.game.drawDebug(into);
+    }
+
+    entityAt(x : number, y : number) {
+        return this.game.entityAt(x, y);
+    }
+
+    entityKind(id : number) {
+        return this.game.entityKind(id);
+    }
+
+    setNoClip(isOn : boolean) {
+        this.game.setNoClip(isOn);
+    }
+
+    movePlayerTo(x : number, y : number) {
+        this.game.movePlayerTo(x, y);
+    }
+
+    takeControl(id : number) {
+        this.game.takeControl(id);
     }
 
     zoomBy(amount : number) {

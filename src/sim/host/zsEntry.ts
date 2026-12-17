@@ -1,4 +1,5 @@
 import { AimSource } from 'apparatus/contract/input/AimSource';
+import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ZsMode } from '../../contract/game/ZsMode';
 import { ZsInputFrame } from '../../contract/input/ZsInputFrame';
 import { ZsChunkEventsOut } from '../../contract/world/ZsChunkEventsOut';
@@ -10,6 +11,7 @@ class ZsEntry {
     frame : ZsFrameBuilder = new ZsFrameBuilder();
     readonly input : ZsInputFrame = new ZsInputFrame();
     readonly chunkEvents : ZsChunkEventsOut = new ZsChunkEventsOut();
+    readonly debug : DebugShapeList = new DebugShapeList();
 
     theGame() : ZsGame {
         const game = this.game;
@@ -53,6 +55,38 @@ export function zoomBy(amount : f64) : void {
 
 export function buildFrame() : void {
     entry.frame.build(entry.theGame());
+}
+
+export function buildDebug() : void {
+    entry.theGame().drawDebug(entry.debug);
+}
+
+export function debugNumbers() : Float64Array {
+    return entry.debug.numbers;
+}
+
+export function debugCount() : i32 {
+    return entry.debug.count;
+}
+
+export function entityAt(x : f64, y : f64) : i32 {
+    return entry.theGame().entityAt(x, y);
+}
+
+export function entityKind(id : i32) : i32 {
+    return entry.theGame().entityKind(id);
+}
+
+export function setNoClip(isOn : i32) : void {
+    entry.theGame().setNoClip(isOn !== 0);
+}
+
+export function movePlayerTo(x : f64, y : f64) : void {
+    entry.theGame().movePlayerTo(x, y);
+}
+
+export function takeControl(id : i32) : void {
+    entry.theGame().takeControl(id);
 }
 
 export function spriteNumbers() : Float32Array {

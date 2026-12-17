@@ -4,6 +4,7 @@ import { Vector } from 'apparatus/sim/geometry/Vector';
 import { TileMap } from 'apparatus/sim/world/TileMap';
 import { Random } from 'apparatus/contract/math/random';
 import { TILE_SIZE } from 'apparatus/contract/world/constants';
+import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ZsChunkData } from '../../contract/world/ZsChunkData';
 
 export const FIELD_OF_VIEW_HALF_ANGLE : number = Math.PI / 3;
@@ -14,6 +15,11 @@ const WANDER_RADIUS : number = TILE_SIZE * 5;
 const ARRIVAL_DISTANCE : number = 20;
 const MAX_WANDER_TIME : number = 60;
 export const MAX_SEARCH_TIME : number = 50;
+const DEBUG_VIEW_LENGTH : number = TILE_SIZE * 3;
+const DEBUG_MARKER_REACH : number = 8;
+export const SEEING_DEBUG_COLOUR : number = 0xff3030;
+export const SEARCHING_DEBUG_COLOUR : number = 0xffa020;
+export const WANDERING_DEBUG_COLOUR : number = 0x80ff80;
 
 export class ZombieAI implements IAI {
     canSeePlayer : boolean = false;
@@ -93,6 +99,17 @@ export class ZombieAI implements IAI {
         this.hasWanderTarget = false;
         this.goalTime = 0;
         this.zombie.pos.direction = this.random.next() * FULL_TURN;
+    }
+
+    drawDebug(debug : DebugShapeList) : void {
+        const pos = this.zombie.pos;
+        debug.use(this.canSeePlayer ? SEEING_DEBUG_COLOUR : this.isSearching ? SEARCHING_DEBUG_COLOUR : WANDERING_DEBUG_COLOUR);
+        debug.cone(pos.x, pos.y, DEBUG_VIEW_LENGTH, pos.direction - FIELD_OF_VIEW_HALF_ANGLE, pos.direction + FIELD_OF_VIEW_HALF_ANGLE);
+        if (!this.isSearching || this.canSeePlayer) return;
+        const lastSeen = this.lastSeen;
+        debug.line(pos.x, pos.y, lastSeen.x, lastSeen.y);
+        debug.line(lastSeen.x - DEBUG_MARKER_REACH, lastSeen.y - DEBUG_MARKER_REACH, lastSeen.x + DEBUG_MARKER_REACH, lastSeen.y + DEBUG_MARKER_REACH);
+        debug.line(lastSeen.x + DEBUG_MARKER_REACH, lastSeen.y - DEBUG_MARKER_REACH, lastSeen.x - DEBUG_MARKER_REACH, lastSeen.y + DEBUG_MARKER_REACH);
     }
 
     private seesPlayer() : boolean {

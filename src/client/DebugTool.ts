@@ -1,15 +1,20 @@
-import type { Engine } from '../engine/Engine';
-
 export interface Lit {
     isLit : boolean;
 }
 
+export interface DebugCommands {
+    setNoClip(isOn : boolean) : void;
+    entityAt(x : number, y : number) : number;
+    takeControl(entity : number) : void;
+    movePlayerTo(x : number, y : number) : void;
+}
+
 export class DebugTool {
-    #engine : Engine;
+    #commands : DebugCommands;
     #lit : Lit;
 
-    constructor(engine : Engine, lit : Lit) {
-        this.#engine = engine;
+    constructor(commands : DebugCommands, lit : Lit) {
+        this.#commands = commands;
         this.#lit = lit;
     }
 
@@ -18,18 +23,18 @@ export class DebugTool {
     }
 
     noClip(isOn = true) {
-        this.#engine.exports.setNoClip(isOn ? 1 : 0);
+        this.#commands.setNoClip(isOn);
     }
 
     entityAt(x : number, y : number) {
-        return this.#engine.exports.entityAt(x, y);
+        return this.#commands.entityAt(x, y);
     }
 
     takeControl(entity : number) {
-        this.#engine.exports.takeControl(entity);
+        this.#commands.takeControl(entity);
     }
 
     movePlayerTo(x : number, y : number) {
-        this.#engine.exports.movePlayerTo(x, y);
+        this.#commands.movePlayerTo(x, y);
     }
 }

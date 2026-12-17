@@ -6,6 +6,8 @@ import { MouseAndKeyboardAdaptor as ShellMouseAndKeyboardAdaptor } from 'apparat
 import { MouseAndKeyboardController as ShellMouseAndKeyboardController } from 'apparatus/client/input/MouseAndKeyboardController';
 import type { Painter } from 'apparatus/client/paint/Painter';
 import type { ShellFloors } from 'apparatus/client/shell/GameShell';
+import { type DebugLayers, drawDebugShapes } from 'apparatus/client/debug/DebugOverlay';
+import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ui } from '../../app';
 import { Config } from '../../config';
 import { ZsEvent, NUMBERS_PER_EVENT } from '../../contract/game/ZsEvents';
@@ -30,6 +32,7 @@ import { loadImage, loadSound, whenAssetsLoaded } from '../../lib/assets';
 import { TaskCollection } from '../../lib/TaskCollection';
 import { GAME_IMAGES, GameImage, type ImageSizes, describeGameSprites, gameImageUrls, imageUrl } from '../art/gameSprites';
 import { Crosshair } from '../Crosshair';
+import type { DebugCommands } from '../DebugTool';
 import { PerfOverlay } from '../PerfOverlay';
 import { MaskPictures } from '../render/MaskPictures';
 import { SpritePictures } from '../render/SpritePictures';
@@ -120,9 +123,10 @@ class SimCamera implements ViewCamera {
 class SimFacts {
     hud : Float64Array<ArrayBufferLike> = new Float64Array(ZsHudAt.COUNT);
     frame : ZsSimFrame | null = null;
+    sim : ZsSim | null = null;
     readonly exports = {
-        entityAt: (_x : number, _y : number) => NOTHING_SELECTED,
-        entityKind: (_id : number) => NO_KIND,
+        entityAt: (x : number, y : number) => this.sim?.entityAt(x, y) ?? NOTHING_SELECTED,
+        entityKind: (id : number) => this.sim?.entityKind(id) ?? NO_KIND,
         cameraX: () => this.hud[ZsHudAt.CAMERA_X],
         cameraY: () => this.hud[ZsHudAt.CAMERA_Y],
         cameraZoom: () => this.hud[ZsHudAt.ZOOM],
@@ -184,6 +188,23 @@ export class ApparatusGame {
     #painter : ZsSimPainter | null = null;
     #masks : MaskPictures | null = null;
     #sizes : ImageSizes | null = null;
+    #isDebugShown = false;
+    readonly #debugShapes = new DebugShapeList();
+    readonly #debugLayers : DebugLayers<ZsSimFrame> = {
+        drawWorld: (ctx) => {
+            const sim = this.engine.sim;
+            if (sim === null) return;
+            sim.buildDebug(this.#debugShapes);
+            drawDebugShapes(ctx, this.#debugShapes);
+        },
+        drawScreen: (ctx, width) => this.#paintPerf(ctx, width),
+    };
+    readonly debugCommands : DebugCommands = {
+        setNoClip: (isOn) => this.engine.sim?.setNoClip(isOn),
+        entityAt: (x, y) => this.engine.sim?.entityAt(x, y) ?? NOTHING_SELECTED,
+        takeControl: (entity) => this.engine.sim?.takeControl(entity),
+        movePlayerTo: (x, y) => this.engine.sim?.movePlayerTo(x, y),
+    };
 
     constructor(makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>, seed : number, mode : GameMode) {
         this.#makeSim = makeSim;
@@ -283,6 +304,7 @@ export class ApparatusGame {
         shell.attach(host, input);
         const shown = host.lastFrame;
         this.engine.frame = shown;
+        this.engine.sim = sim;
         this.#readFacts(shown.hud);
         const keyboard = new ShellMouseAndKeyboardController(this.canvas.element, shell.signal);
         const gamepad = new ShellGamepadController(shown.inputPose);
@@ -297,6 +319,13 @@ export class ApparatusGame {
         const painter = this.#painter = new ZsSimPainter(parts.lighting, this.pictures, new SpriteCrops(this.#sizes!), masks);
         shell.floors?.listen(painter);
         shell.renderer.addWorldDrawing(WORLD_LAYER, painter);
+        this.#showDebug(this.debugView.isOn);
+    }
+
+    #showDebug(isOn : boolean) {
+        if (isOn === this.#isDebugShown) return;
+        this.#isDebugShown = isOn;
+        this.#parts?.shell.showDebug(isOn ? this.#debugLayers : null);
     }
 
     #floorsIn() : Promise<void> {
@@ -325,6 +354,7 @@ export class ApparatusGame {
         this.perf.frame();
         this.perf.begin('update');
         this.debugView.update();
+        this.#showDebug(this.debugView.isOn);
     }
 
     #stepped() {
@@ -352,16 +382,17 @@ export class ApparatusGame {
         if (isDebugViewOn) ui.drawDebug(ctx);
         ui.paint(ctx);
         this.#paintCrosshair(ctx);
-        if (isDebugViewOn) {
-            const hud = this.engine.hud;
-            this.perf.count('entities', hud[ZsHudAt.ENTITY_COUNT]);
-            this.perf.count('chunks', hud[ZsHudAt.CHUNK_COUNT]);
-            this.perf.count('chunks pending', this.#shellParts.shell.floors?.waiting ?? 0);
-            this.perf.count('collision pairs', hud[ZsHudAt.COLLISION_PAIRS]);
-            this.perf.count('draw calls', this.#shellParts.executor().counts.drawCalls);
-            this.perf.count('light points', hud[ZsHudAt.LIGHT_POINTS]);
-            this.#perfOverlay.paint(ctx);
-        }
+    }
+
+    #paintPerf(ctx : CanvasRenderingContext2D, width : number) {
+        const hud = this.engine.hud;
+        this.perf.count('entities', hud[ZsHudAt.ENTITY_COUNT]);
+        this.perf.count('chunks', hud[ZsHudAt.CHUNK_COUNT]);
+        this.perf.count('chunks pending', this.#shellParts.shell.floors?.waiting ?? 0);
+        this.perf.count('collision pairs', hud[ZsHudAt.COLLISION_PAIRS]);
+        this.perf.count('draw calls', this.#shellParts.executor().counts.drawCalls);
+        this.perf.count('light points', hud[ZsHudAt.LIGHT_POINTS]);
+        this.#perfOverlay.paint(ctx, width);
     }
 
     #paintCrosshair(ctx : CanvasRenderingContext2D) {
