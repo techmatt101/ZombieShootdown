@@ -1,7 +1,7 @@
 import { registerPiecework, type PieceJob } from 'apparatus/client/paint/piecework';
 import type { PieceworkAsk } from 'apparatus/client/paint/paintMessages';
-import { CHUNK_SIZE } from '../../world/constants';
-import { paintChunkColours, paintChunkNormals } from '../../world/renderChunk';
+import { CHUNK_SIZE } from 'apparatus/contract/world/constants';
+import { paintChunkColours, paintChunkNormals } from './paint/chunkTiles';
 import { generateChunk } from '../../sim/world/generateChunk';
 import type { ZsChunkData } from '../../contract/world/ZsChunkData';
 import { ZsArt, atlasOf } from './zsArt';

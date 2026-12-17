@@ -1,4 +1,4 @@
-import type { ViewBounds, ViewCamera } from '../engine/EngineCamera';
+import type { ViewBounds, ViewCamera } from '../client/ViewCamera';
 import type { IVector } from '../lib/geometry/IVector';
 
 const SCREEN_CENTRE = { x: 600, y: 300 };

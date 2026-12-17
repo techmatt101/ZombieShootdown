@@ -1,4 +1,4 @@
-import type { TileAtlas } from '../world/tileAtlas';
+import type { TileAtlas } from '../client/art/paint/tileAtlas';
 
 export function fakeTileAtlas() : TileAtlas {
     const turnedNormals : CanvasImageSource[] = [];

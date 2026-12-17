@@ -118,15 +118,6 @@
       "rules": {
         "typescript/consistent-type-imports": "off"
       }
-    },
-    {
-      "files": [
-        "assembly/**/*.ts"
-      ],
-      "rules": {
-        "typescript/consistent-type-assertions": "off",
-        "typescript/consistent-type-imports": "off"
-      }
     }
   ]
 }

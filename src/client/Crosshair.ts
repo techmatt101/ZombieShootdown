@@ -1,4 +1,4 @@
-import type { ViewCamera } from '../engine/EngineCamera';
+import type { ViewCamera } from './ViewCamera';
 import { loadImage } from '../lib/assets';
 import type { IVector } from '../lib/geometry/IVector';
 

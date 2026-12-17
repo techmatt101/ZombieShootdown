@@ -1,4 +1,4 @@
-import type { ViewCamera } from '../../engine/EngineCamera';
+import type { ViewCamera } from '../../client/ViewCamera';
 import type { IInputController } from './IInputController';
 import { InputAction } from './InputAction';
 import type { InputState } from './InputState';

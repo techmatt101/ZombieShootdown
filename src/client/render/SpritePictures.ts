@@ -1,9 +1,11 @@
 import type { PictureRequest } from 'apparatus/client/paint/PictureRequest';
 import { DataPicture } from 'apparatus/client/render/draw/DataPicture';
 import type { Picture } from 'apparatus/client/render/draw/DrawList';
-import type { HeldPicture } from 'apparatus/client/render/draw/HeldPicture';
 import type { Texture, TextureLookup } from 'apparatus/client/render/Texture';
-import { MAX_TEXTURES, NO_TEXTURE } from '../../engine/textureIds';
+import { LAST_TEXTURE } from '../../contract/sprites/zsSprites';
+
+export const NO_TEXTURE = -1;
+const MAX_TEXTURES = LAST_TEXTURE + 1;
 
 const OPAQUE_WHITE = 255;
 
@@ -31,16 +33,6 @@ export class SpritePictures implements TextureLookup {
         this.#textures[id] = described.texture;
         this.#requests[id] = described.request;
         this.#described.push(id);
-    }
-
-    hold(id : number, held : HeldPicture) {
-        this.#pictures[id] = held;
-    }
-
-    letGo(id : number) : Picture | null {
-        const picture = this.#pictures[id];
-        this.#pictures[id] = null;
-        return picture;
     }
 
     pictureOf(id : number) : Picture | null {

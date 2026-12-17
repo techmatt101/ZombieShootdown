@@ -47,7 +47,7 @@ const DOOR_IS_HORIZONTAL = 3;
 
 const BUILDS : { name : string; flags : BuildFlags }[] = [
     { name: "the engine's build", flags: { math: 'engine', runtime: 'minimal', noAssert: false } },
-    { name: "ZombieShootdown's worldgen build", flags: { math: 'asc', runtime: 'stub', noAssert: true } },
+    { name: "asc's own Math and the stub runtime, as the old worldgen wasm was built", flags: { math: 'asc', runtime: 'stub', noAssert: true } },
 ];
 
 const nodeModule = <T>(name : string) => import(/* @vite-ignore */ name) as Promise<T>;

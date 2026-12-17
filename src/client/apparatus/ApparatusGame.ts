@@ -11,12 +11,11 @@ import { DebugShapeList } from 'apparatus/contract/frame/DebugShapeList';
 import { ui } from '../../app';
 import { Config } from '../../config';
 import { ZsEvent, NUMBERS_PER_EVENT } from '../../contract/game/ZsEvents';
-import type { ZsMode } from '../../contract/game/ZsMode';
+import { ZsMode } from '../../contract/game/ZsMode';
 import { ZsHudAt, type ZsNearbyDoor } from '../../contract/frame/ZsHud';
 import { ZsAction } from '../../contract/input/ZsAction';
 import { ZsInputFrame } from '../../contract/input/ZsInputFrame';
-import { GameMode, type NearbyDoor } from '../../engine/Engine';
-import type { ViewBounds, ViewCamera } from '../../engine/EngineCamera';
+import type { ViewBounds, ViewCamera } from '../ViewCamera';
 import { Canvas, HudCanvas } from '../../lib/Canvas';
 import { ActionToggle } from '../../lib/controllers/ActionToggle';
 import { InputAction } from '../../lib/controllers/InputAction';
@@ -159,14 +158,14 @@ class SimFacts {
         return Math.trunc(this.hud[ZsHudAt.HEALTH]);
     }
 
-    get nearbyDoor() : NearbyDoor {
-        return this.hud[ZsHudAt.NEARBY_DOOR] as ZsNearbyDoor as number as NearbyDoor;
+    get nearbyDoor() : ZsNearbyDoor {
+        return this.hud[ZsHudAt.NEARBY_DOOR] as ZsNearbyDoor;
     }
 }
 
 export class ApparatusGame {
     readonly engine = new SimFacts();
-    readonly mode : GameMode;
+    readonly mode : ZsMode;
     canvas : Canvas;
     hud : HudCanvas;
     input : InputHandler;
@@ -206,7 +205,7 @@ export class ApparatusGame {
         movePlayerTo: (x, y) => this.engine.sim?.movePlayerTo(x, y),
     };
 
-    constructor(makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>, seed : number, mode : GameMode) {
+    constructor(makeSim : (seed : number, mode : ZsMode, screenCentreX : number, screenCentreY : number) => Promise<ZsSim>, seed : number, mode : ZsMode) {
         this.#makeSim = makeSim;
         this.mode = mode;
         this.#seed = seed;
@@ -249,8 +248,8 @@ export class ApparatusGame {
             })
             .add('World', async () => {
                 const sizes = this.#sizes = await imageSizes();
-                describeGameSprites(this.pictures, null, sizes);
-                const sim = await this.#makeSim(this.#seed, mode as number as ZsMode, this.canvas.center.x, this.canvas.center.y);
+                describeGameSprites(this.pictures, sizes);
+                const sim = await this.#makeSim(this.#seed, mode, this.canvas.center.x, this.canvas.center.y);
                 this.camera.use(sim);
                 this.#attach(sim);
                 await Promise.all([this.#floorsIn(), this.#shellParts.shell.picturesIn]);
@@ -444,7 +443,7 @@ export class ApparatusGame {
         this.#lifetime.abort();
         this.sound.pauseAll();
         document.exitPointerLock?.();
-        ui.gameOver({ score: this.engine.score, wave: this.mode === GameMode.WAVES ? this.engine.wave : undefined });
+        ui.gameOver({ score: this.engine.score, wave: this.mode === ZsMode.WAVES ? this.engine.wave : undefined });
     }
 
     dispose() {

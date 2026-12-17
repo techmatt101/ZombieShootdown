@@ -8,10 +8,7 @@ import { GameShell, type ShellFloors, type ShellGame, type ShellHost, type Shell
 import type { FrameCore } from 'apparatus/contract/frame/FrameCore';
 import { HdrLighting, type HdrLightingOptions } from 'apparatus/lighting/client/HdrLighting';
 import type { PlaneSource } from 'apparatus/client/render/Texture';
-import type { EngineHost } from './EngineHost';
-import type { ZsInput } from './ZsInput';
 import type { SpritePictures } from '../render/SpritePictures';
-import type { ZsFrame } from '../render/ZsFrame';
 
 const BLACK = rgb(0x000000);
 const UNSCALED = 1;
@@ -49,8 +46,6 @@ export interface ZsShellPartsOf<F extends FrameCore, H extends ShellHost<I, F>, 
     readonly stopPainter : () => void;
     readonly executor : () => GpuExecutor;
 }
-
-export type ZsShellParts = ZsShellPartsOf<ZsFrame, EngineHost, ZsInput, unknown>;
 
 function fixedView(canvas : HTMLCanvasElement) : ShellView {
     const size = { width: canvas.width, height: canvas.height };

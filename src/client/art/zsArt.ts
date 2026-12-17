@@ -2,14 +2,14 @@ import { art } from 'apparatus/client/paint/artRegistry';
 import { imageOf } from 'apparatus/client/paint/imageArt';
 import { isDescribing, picture } from 'apparatus/client/render/spriteCache';
 import type { PlaneSource, Texture } from 'apparatus/client/render/Texture';
-import { paintDoor, TILE_SIZE } from '../../engine/sprites/doors';
-import { FLASH_GLOW_SIZE, paintFlashGlow } from '../../engine/sprites/flashGlow';
-import { BROKEN_GLASS_BRIGHTNESS, LAMP_COLOURS, LAMP_PIXELS, paintLantern } from '../../engine/sprites/lanterns';
-import { SCONCE_PIXELS_LONG, SCONCE_PIXELS_WIDE, WALL_LIGHT_COLOURS, paintSconce } from '../../engine/sprites/sconces';
-import { DOOR_SIDE_TOP } from '../../engine/textureIds';
+import { paintDoor, TILE_SIZE } from './paint/doors';
+import { FLASH_GLOW_SIZE, paintFlashGlow } from './paint/flashGlow';
+import { BROKEN_GLASS_BRIGHTNESS, LAMP_COLOURS, LAMP_PIXELS, paintLantern } from './paint/lanterns';
+import { SCONCE_PIXELS_LONG, SCONCE_PIXELS_WIDE, WALL_LIGHT_COLOURS, paintSconce } from './paint/sconces';
+import { DOOR_SIDE_TOP } from '../../contract/sprites/zsSprites';
 import { normalMapOf } from '../../lib/spriteNormals';
 import type { TextureSource } from '../../lib/Texture';
-import { tileAtlasOf, type TileAtlas } from '../../world/tileAtlas';
+import { tileAtlasOf, type TileAtlas } from './paint/tileAtlas';
 
 export enum ZsArt {
     LANTERN = 'zs-lantern',

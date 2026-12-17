@@ -1,5 +1,6 @@
 import type { IUI } from './IUI';
-import { GameMode, NearbyDoor } from '../../engine/Engine';
+import { ZsNearbyDoor } from '../../contract/frame/ZsHud';
+import { ZsMode } from '../../contract/game/ZsMode';
 import { InputAction } from '../../lib/controllers/InputAction';
 import type { InputState } from '../../lib/controllers/InputState';
 import type { SoundController } from '../../lib/controllers/SoundController';
@@ -12,10 +13,10 @@ export interface PlayedGame {
         readonly score : number;
         readonly wave : number;
         readonly playerHealth : number;
-        readonly nearbyDoor : NearbyDoor;
+        readonly nearbyDoor : ZsNearbyDoor;
         readonly exports : { entityAt(x : number, y : number) : number; entityKind(id : number) : number };
     };
-    readonly mode : GameMode;
+    readonly mode : ZsMode;
     readonly canvas : Canvas;
     readonly camera : { screenToWorld(screen : IVector, out : IVector) : IVector; zoomBy(amount : number) : void };
     readonly inputState : InputState;
@@ -105,13 +106,13 @@ export class GameInterface implements IUI {
         ctx.fillStyle = '#fff';
 
         ctx.fillText(`Score: ${engine.score}`, margin, this.#game.canvas.height - lineHeight * line++);
-        if (this.#game.mode === GameMode.WAVES) {
+        if (this.#game.mode === ZsMode.WAVES) {
             ctx.fillText(`Wave: ${engine.wave}`, margin, this.#game.canvas.height - lineHeight * line++);
         }
 
         const nearbyDoor = engine.nearbyDoor;
-        if (nearbyDoor !== NearbyDoor.NONE) {
-            const doorAction = nearbyDoor === NearbyDoor.OPEN ? 'close' : 'open';
+        if (nearbyDoor !== ZsNearbyDoor.NONE) {
+            const doorAction = nearbyDoor === ZsNearbyDoor.OPEN ? 'close' : 'open';
             ctx.textAlign = 'center';
             ctx.fillText(`E: ${doorAction} door`, this.#game.canvas.width / 2, this.#game.canvas.height - lineHeight);
             ctx.textAlign = 'start';
