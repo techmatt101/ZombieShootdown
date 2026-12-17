@@ -21,6 +21,7 @@ export default defineConfig({
     },
     test: {
         include: ['src/**/*.test.ts'],
+        setupFiles: ['apparatus/dialect/prelude'],
         alias: {
             'virtual:zs-engine-wasm': inSrc('testing/engineWasm.ts'),
             'virtual:zs-worldgen-wasm': inSrc('testing/worldgenWasm.ts'),
