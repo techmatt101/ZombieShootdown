@@ -1,5 +1,5 @@
 import { ChunkDoor, ChunkEdge, ChunkOpenings, EdgeOpening } from 'apparatus/contract/world/chunk';
-import { EdgeOpeningRule, SharedEdge, edgeRandom, isHorizontalEdge, rollEdgeOpening, sharedEdgeOf } from './sharedEdges';
+import { EdgeOpeningRule, SharedEdge, edgeRandom, isHorizontalEdge, rollEdgeOpening, sharedEdgeOf } from 'apparatus/mapgen/sim/sharedEdges';
 
 const OPENING_CHANCE : number = 0.75;
 const DOOR_CHANCE : number = 0.6;
