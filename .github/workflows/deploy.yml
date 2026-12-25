@@ -17,9 +17,9 @@ concurrency:
 # The engine (apparatus) is a `link:../apparatus` dependency, so it must sit beside this repo before `pnpm install`.
 # actions/checkout writes only inside the workspace, so this repo goes in ./ZombieShootdown and the engine in
 # ./apparatus, and every step below runs in ./ZombieShootdown (but the engine's own install).
-# TODO(owner): APPARATUS_REPO_PLACEHOLDER is the engine's GitHub repository as owner/name (it has no remote yet).
-# If it is private, add a secret with read access to it and uncomment `token:` below. Pin `ref:` to the engine
-# commit this branch was checked against if main moves ahead of it.
+# The engine's repository is public, so it needs no token; if it is ever made private, add a secret with read
+# access to it and uncomment `token:` below. Pin `ref:` to the engine commit this branch was checked against if
+# the engine's main moves ahead of it.
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,7 +33,7 @@ jobs:
       - name: Checkout the engine beside it
         uses: actions/checkout@v4
         with:
-          repository: APPARATUS_REPO_PLACEHOLDER
+          repository: techmatt101/apparatus
           path: apparatus
           # ref: main
           # token: ${{ secrets.APPARATUS_TOKEN }}
