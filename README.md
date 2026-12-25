@@ -88,6 +88,6 @@ In dev builds the debug view starts on. It shows a perf readout (fps, step, pain
 
 ### Deployment
 
-Every push to `master` runs `pnpm check`, builds the game and deploys it to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). It checks the engine out beside the game. Until the engine has a GitHub repository, its `APPARATUS_REPO_PLACEHOLDER` must be replaced (and a token added if that repository is private) before the workflow can run.
+Every push to `master` runs `pnpm check`, builds the game and deploys it to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). It checks the engine out beside the game from `techmatt101/apparatus` (public; a token would be needed if that repository were made private).
 
 Built with [AssemblyScript](https://www.assemblyscript.org), [TypeScript](https://www.typescriptlang.org), [Vite](https://vite.dev), [Vitest](https://vitest.dev) and [oxlint](https://oxc.rs), on the apparatus engine.
